@@ -1,0 +1,1403 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Project Plan – Gantt Chart</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;font-family:'Segoe UI',Arial,sans-serif;background:#f1f5f9;color:#1e293b}
+
+/* ── HEADER ── */
+header{background:#fff;border-bottom:2px solid #3b82f6;padding:14px 28px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+header h1{font-size:1.3rem;font-weight:700;color:#1e293b;letter-spacing:.04em;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header h1 span{color:#3b82f6}
+.header-meta{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.meta-chip{font-size:.75rem;color:#64748b;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:4px;padding:4px 10px}
+
+/* ── LEGEND ── */
+.legend{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:10px 28px;background:#fff;border-bottom:1px solid #e2e8f0}
+.legend-item{display:flex;align-items:center;gap:6px;font-size:.72rem;color:#64748b}
+.legend-dot{width:12px;height:12px;border-radius:3px;flex-shrink:0}
+.dot-on-track{background:#22c55e}.dot-low{background:#3b82f6}.dot-med{background:#f59e0b}
+.dot-high{background:#ef4444}.dot-unassigned{background:#94a3b8}.dot-phase{background:#7c3aed}
+.dot-holiday{background:#fef3c7;border:1px solid #fcd34d}
+
+/* ── CONTROLS ── */
+.controls{display:flex;gap:10px;align-items:center;padding:10px 28px;background:#f8fafc;border-bottom:1px solid #e2e8f0;flex-wrap:wrap}
+.controls label{font-size:.75rem;color:#64748b}
+.controls input[type=date]{background:#fff;border:1px solid #cbd5e1;color:#1e293b;border-radius:4px;padding:5px 8px;font-size:.78rem;cursor:pointer}
+.controls input[type=date]:focus{outline:none;border-color:#3b82f6}
+.btn{padding:6px 14px;border-radius:4px;border:none;font-size:.75rem;font-weight:600;cursor:pointer;transition:opacity .15s}
+.btn-primary{background:#3b82f6;color:#fff}.btn-primary:hover{opacity:.85}
+.btn-secondary{background:#e2e8f0;color:#334155}.btn-secondary:hover{background:#cbd5e1}
+.btn-danger{background:#ef4444;color:#fff}.btn-danger:hover{opacity:.85}
+.btn-sm{padding:3px 9px;font-size:.7rem}
+
+/* ── PROJECT NAME INLINE EDIT ── */
+.project-name-wrap{display:flex;align-items:center;gap:8px}
+.project-name-display{cursor:pointer;border-bottom:1px dashed transparent;transition:border-color .15s}
+.project-name-display:hover{border-bottom-color:#3b82f6}
+.project-name-input{background:transparent;border:none;border-bottom:2px solid #3b82f6;color:#1e293b;font-size:1.3rem;font-weight:700;font-family:inherit;letter-spacing:.04em;outline:none;width:260px}
+.edit-hint{font-size:.65rem;color:#94a3b8;font-style:italic}
+
+/* ── PHASE NAME INLINE EDIT ── */
+.phase-name-editable{cursor:pointer;border-bottom:1px dashed transparent;transition:border-color .15s;display:inline-block}
+.phase-name-editable:hover{border-bottom-color:#7c3aed}
+.phase-name-input{background:transparent;border:none;border-bottom:2px solid #7c3aed;color:#5b21b6;font-size:.75rem;font-weight:700;font-family:inherit;outline:none;width:200px}
+
+/* ── MAIN LAYOUT ── */
+.app{display:flex;flex-direction:column;height:calc(100vh - 138px);overflow:hidden}
+.gantt-wrapper{flex:1;overflow:auto;position:relative}
+
+/* ── TABLE ── */
+.gantt-table{border-collapse:collapse;min-width:100%;table-layout:fixed}
+.gantt-table th,.gantt-table td{border:1px solid #e2e8f0;white-space:nowrap}
+
+/* Sticky left columns
+   id:52  desc:240  owner:130  status:110  progress:80  start:90  days:56  end:90  → total:848 */
+.col-id      {width:52px; min-width:52px; max-width:52px; position:sticky;left:0px; z-index:10;background:#fff}
+.col-desc    {width:240px;min-width:240px;max-width:240px;position:sticky;left:52px;z-index:10;background:#fff}
+.col-owner   {width:130px;min-width:130px;max-width:130px;position:sticky;left:292px;z-index:10;background:#fff}
+.col-status  {width:110px;min-width:110px;max-width:110px;position:sticky;left:422px;z-index:10;background:#fff}
+.col-progress{width:80px; min-width:80px; max-width:80px; position:sticky;left:532px;z-index:10;background:#fff}
+.col-start   {width:90px; min-width:90px; max-width:90px; position:sticky;left:612px;z-index:10;background:#fff}
+.col-days    {width:56px; min-width:56px; max-width:56px; position:sticky;left:702px;z-index:10;background:#fff}
+.col-end     {width:90px; min-width:90px; max-width:90px; position:sticky;left:758px;z-index:10;background:#fff}
+
+/* Header rows */
+.gantt-table thead th{background:#fff;color:#64748b;font-size:.7rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em;padding:6px 8px;text-align:left;position:sticky;top:0;z-index:20}
+.gantt-table thead th.col-id,.gantt-table thead th.col-desc,.gantt-table thead th.col-owner,
+.gantt-table thead th.col-status,.gantt-table thead th.col-progress,
+.gantt-table thead th.col-start,.gantt-table thead th.col-days,.gantt-table thead th.col-end{z-index:30}
+
+/* Month header row */
+.month-header-row th{background:#f1f5f9;color:#475569;font-size:.68rem;font-weight:700;text-align:center;padding:4px 2px;border-bottom:2px solid #cbd5e1;position:sticky;top:0;z-index:20}
+.month-header-row th.col-id,.month-header-row th.col-desc,.month-header-row th.col-owner,
+.month-header-row th.col-status,.month-header-row th.col-progress,
+.month-header-row th.col-start,.month-header-row th.col-days,.month-header-row th.col-end{z-index:30;background:#fff}
+/* AC #2 – Milestone and Progress headers explicitly white */
+.month-header-row th.col-desc,.month-header-row th.col-progress{background:#fff !important;color:#64748b}
+
+/* Day header row */
+.day-header-row th{background:#fff;color:#94a3b8;font-size:.6rem;font-weight:500;text-align:center;padding:3px 1px;position:sticky;top:24px;z-index:20;min-width:18px;width:18px}
+.day-header-row th.col-id,.day-header-row th.col-desc,.day-header-row th.col-owner,
+.day-header-row th.col-status,.day-header-row th.col-progress,
+.day-header-row th.col-start,.day-header-row th.col-days,.day-header-row th.col-end{z-index:30;background:#fff}
+.day-header-row th.weekend{color:#cbd5e1}
+.day-header-row th.holiday{color:#b45309;background:#fef3c7}
+.day-header-row th.today-col{background:#3b82f6;color:#fff;font-weight:700}
+
+/* Data rows */
+.gantt-table tbody tr{height:34px}
+.gantt-table tbody tr:hover td{background:#f0f7ff !important}
+.gantt-table tbody tr.phase-row td{background:#f5f3ff !important;font-weight:700;font-size:.75rem;color:#5b21b6}
+.gantt-table tbody tr.phase-row:hover td{background:#ede9fe !important}
+
+/* Fixed cells */
+.cell-id{padding:0 6px;font-size:.72rem;color:#94a3b8;text-align:center}
+.cell-desc{padding:0 8px;font-size:.75rem;color:#1e293b;overflow:hidden;text-overflow:ellipsis}
+.cell-desc.editable{cursor:pointer}.cell-desc.editable:hover{color:#3b82f6}
+.cell-owner{padding:0 6px;font-size:.72rem;color:#64748b;overflow:hidden;text-overflow:ellipsis;cursor:pointer;text-align:center}
+.cell-owner:hover{color:#3b82f6}
+.cell-status{padding:0 6px;text-align:center}
+.cell-progress{padding:0 6px;text-align:center;font-size:.72rem;color:#64748b}
+.cell-date{padding:0 6px;font-size:.7rem;color:#64748b;text-align:center}
+
+/* Status badge */
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:.65rem;font-weight:700;cursor:pointer;user-select:none;transition:opacity .15s}
+.badge:hover{opacity:.8}
+.badge-on-track{background:#dcfce7;color:#15803d;border:1px solid #86efac}
+.badge-low{background:#dbeafe;color:#1d4ed8;border:1px solid #93c5fd}
+.badge-med{background:#fef3c7;color:#b45309;border:1px solid #fcd34d}
+.badge-high{background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5}
+.badge-unassigned{background:#f1f5f9;color:#64748b;border:1px solid #cbd5e1}
+
+/* Progress bar */
+.progress-bar{width:60px;height:8px;background:#e2e8f0;border-radius:4px;overflow:hidden;display:inline-block;vertical-align:middle;border:1px solid #cbd5e1}
+.progress-fill{height:100%;border-radius:4px;transition:width .3s}
+
+/* Gantt day cells */
+.day-cell{min-width:18px;width:18px;padding:0;text-align:center;vertical-align:middle}
+.day-cell.weekend{background:#f8fafc}.day-cell.holiday{background:#fef3c7}
+.day-cell.today-col{background:#dbeafe !important}
+.bar-cell{background:#3b82f6;border-radius:2px;height:16px;margin:0 auto}
+.phase-bar{background:#7c3aed;border-radius:2px;height:10px;margin:0 auto;opacity:.6}
+.today-line{position:absolute;top:0;bottom:0;width:2px;background:#ef4444;z-index:5;pointer-events:none}
+
+/* ── MODALS ── */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(15,23,42,.35);z-index:100;align-items:center;justify-content:center;backdrop-filter:blur(3px)}
+.modal-overlay.show{display:flex}
+.modal{background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:28px 32px;min-width:340px;max-width:500px;width:90%;box-shadow:0 20px 60px rgba(0,0,0,.12);max-height:90vh;overflow-y:auto}
+.modal h2{font-size:1rem;font-weight:700;color:#1e293b;margin-bottom:20px}
+.form-group{margin-bottom:14px}
+.form-group label{display:block;font-size:.75rem;color:#64748b;margin-bottom:5px;font-weight:600}
+.form-group input,.form-group select{width:100%;background:#f8fafc;border:1px solid #cbd5e1;color:#1e293b;border-radius:4px;padding:7px 10px;font-size:.82rem;font-family:inherit}
+.form-group input:focus,.form-group select:focus{outline:none;border-color:#3b82f6;background:#fff}
+.form-group input[type=range]{padding:0;cursor:pointer;background:transparent;border:none}
+.modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
+
+/* ── STAKEHOLDERS MODAL ── */
+.sh-modal{max-width:540px}
+.sh-group-block{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:12px 14px;margin-bottom:10px}
+.sh-group-header{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.sh-group-label{font-size:.8rem;font-weight:700;color:#1e3a5f;flex:1;cursor:pointer;border-bottom:1px dashed transparent;transition:border-color .15s}
+.sh-group-label:hover{border-bottom-color:#3b82f6;color:#3b82f6}
+.sh-remove-group{background:none;border:none;color:#cbd5e1;font-size:.9rem;cursor:pointer;padding:0 3px;transition:color .15s}
+.sh-remove-group:hover{color:#ef4444}
+.sh-person-row{display:flex;align-items:center;gap:6px;padding:3px 0;border-bottom:1px solid #f1f5f9}
+.sh-person-row:last-child{border-bottom:none}
+.sh-person-name{flex:1;font-size:.78rem;color:#334155;cursor:pointer;border-bottom:1px dashed transparent;transition:border-color .15s}
+.sh-person-name:hover{border-bottom-color:#3b82f6;color:#3b82f6}
+.sh-remove-person{background:none;border:none;color:#cbd5e1;font-size:.8rem;cursor:pointer;padding:0 3px;transition:color .15s}
+.sh-remove-person:hover{color:#ef4444}
+.sh-add-person-btn{margin-top:8px;font-size:.72rem;color:#3b82f6;background:#eff6ff;border:1px solid #bfdbfe;border-radius:4px;padding:3px 10px;cursor:pointer;transition:background .15s}
+.sh-add-person-btn:hover{background:#dbeafe}
+.sh-add-group-btn{font-size:.75rem;color:#7c3aed;background:#f5f3ff;border:1px solid #c4b5fd;border-radius:4px;padding:5px 14px;cursor:pointer;transition:background .15s}
+.sh-add-group-btn:hover{background:#ede9fe}
+
+/* ── SAVE INDICATOR ── */
+.save-indicator{font-size:.68rem;color:#94a3b8;font-style:italic;transition:color .3s}
+.save-indicator.dirty{color:#f59e0b}.save-indicator.saved{color:#22c55e}
+.btn-delete-phase{background:none;border:none;color:#cbd5e1;font-size:.85rem;cursor:pointer;padding:0 4px;line-height:1;transition:color .15s;flex-shrink:0}
+.btn-delete-phase:hover{color:#ef4444}
+.btn-add-milestone{background:#3b82f6;color:#fff;border:none;font-size:.62rem;cursor:pointer;padding:2px 7px;border-radius:3px;line-height:1.4;flex-shrink:0;font-weight:600;transition:opacity .15s}
+.btn-add-milestone:hover{opacity:.85}
+
+/* ── ADD ROW BUTTON ── */
+.add-row-btn{display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 28px;font-size:.75rem;color:#3b82f6;cursor:pointer;background:#f8fafc;border:none;font-family:inherit}
+.add-row-btn:hover{background:#eff6ff;color:#2563eb}
+.bottom-bar{display:flex;gap:0;border-top:1px solid #e2e8f0}
+.bottom-bar .add-row-btn{flex:1}
+.bottom-bar .add-row-btn+.add-row-btn{border-left:1px solid #e2e8f0}
+
+/* scrollbar */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:#f1f5f9}
+::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:#94a3b8}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>
+    <div class="project-name-wrap">
+      <span id="projectNameDisplay" class="project-name-display" title="Click to edit" onclick="startEditProjectName()" style="display:inline;">
+        <span id="projectNameSpan" style="color:#3b82f6">Project Plan</span>
+      </span>
+      <input type="text" id="projectNameInput" class="project-name-input" style="display:none" onblur="finishEditProjectName()" onkeydown="if(event.key==='Enter')finishEditProjectName();if(event.key==='Escape')cancelEditProjectName()">
+      <span class="edit-hint" id="projectEditHint" style="display:inline;">✎ click to edit</span>
+    </div>
+    <span style="font-weight:400;color:#475569;font-size:1rem"> — Gantt Chart</span>
+  </h1>
+  <div class="header-meta">
+    <span class="meta-chip" id="headerDateRange">2026-05-04 → 2026-06-12</span>
+    <span class="meta-chip" id="headerProgress">0% overall progress</span>
+    <span class="save-indicator" id="saveIndicator"></span>
+    <button class="btn btn-secondary btn-sm" onclick="openStakeholdersModal()" title="Manage stakeholder groups and names">👥 Stakeholders</button>
+    <button class="btn btn-secondary btn-sm" onclick="exportCSV()">⬇ Export CSV</button>
+    <button class="btn btn-primary btn-sm" onclick="saveFile()" title="Download a self-contained copy of this file">💾 Save File</button>
+  </div>
+</header>
+
+<div class="legend">
+  <span style="font-size:.72rem;color:#64748b;font-weight:600;margin-right:4px">STATUS:</span>
+  <div class="legend-item"><div class="legend-dot dot-on-track"></div>On Track</div>
+  <div class="legend-item"><div class="legend-dot dot-low"></div>Low Risk</div>
+  <div class="legend-item"><div class="legend-dot dot-med"></div>Med Risk</div>
+  <div class="legend-item"><div class="legend-dot dot-high"></div>High Risk</div>
+  <div class="legend-item"><div class="legend-dot dot-unassigned"></div>Unassigned</div>
+  <div class="legend-item" style="margin-left:12px"><div class="legend-dot dot-phase"></div>Phase</div>
+  <div class="legend-item" style="margin-left:12px"><div class="legend-dot dot-holiday"></div>SA Public Holiday</div>
+  <div class="legend-item" style="margin-left:12px"><div style="width:12px;height:12px;background:#3b82f6;border-radius:50%;flex-shrink:0"></div>Today</div>
+</div>
+
+<div class="controls">
+  <label>View from: <input type="date" id="viewStart" onchange="renderGantt()"></label>
+  <label>View to:   <input type="date" id="viewEnd" onchange="renderGantt()"></label>
+  <button class="btn btn-secondary btn-sm" onclick="resetView()">Reset View</button>
+  <button class="btn btn-secondary btn-sm" onclick="scrollToToday()">Jump to Today</button>
+  <button class="btn btn-primary btn-sm" onclick="openAddModal()">+ Add Milestone</button>
+  <button class="btn btn-secondary btn-sm" onclick="addPhase()" style="color:#7c3aed;border:1px solid #c4b5fd">+ Add Phase</button>
+  <input type="file" id="jiraFile" accept=".csv,.json" style="display:none" onchange="handleJiraImport(event)">
+  <button class="btn btn-secondary btn-sm" onclick="document.getElementById('jiraFile').click()" title="Import Epics as Phases, Stories as Milestones">⬆ Import Jira</button>
+  <span style="font-size:.7rem;color:#94a3b8;margin-left:auto">Days exclude weekends &amp; SA public holidays</span>
+</div>
+
+<div class="app">
+  <div class="gantt-wrapper" id="ganttWrapper">
+    <table class="gantt-table" id="ganttTable">
+      <thead id="ganttHead"><tr class="month-header-row"><th class="col-id"></th><th class="col-desc" style="background: rgb(255, 255, 255); color: rgb(100, 116, 139);">Milestone</th><th class="col-owner">Owner</th><th class="col-status">Status</th><th class="col-progress" style="background: rgb(255, 255, 255); color: rgb(100, 116, 139);">Progress</th><th class="col-start">Start</th><th class="col-days" title="Working days (excludes weekends &amp; SA holidays)">Days</th><th class="col-end">End</th><th colspan="31" style="border-left: 2px solid rgb(203, 213, 225);">May 2026</th><th colspan="30" style="border-left: 2px solid rgb(203, 213, 225);">Jun 2026</th><th colspan="31" style="border-left: 2px solid rgb(203, 213, 225);">Jul 2026</th><th colspan="6" style="border-left: 2px solid rgb(203, 213, 225);">Aug 2026</th></tr><tr class="day-header-row"><th class="col-id"></th><th class="col-desc"></th><th class="col-owner"></th><th class="col-status"></th><th class="col-progress"></th><th class="col-start"></th><th class="col-days"></th><th class="col-end"></th><th class="holiday" title="SA Public Holiday">1</th><th class="weekend">2</th><th class="weekend">3</th><th class="">4</th><th class="">5</th><th class="">6</th><th class="">7</th><th class="">8</th><th class="weekend">9</th><th class="weekend">10</th><th class="today-col">11</th><th class="">12</th><th class="">13</th><th class="">14</th><th class="">15</th><th class="weekend">16</th><th class="weekend">17</th><th class="">18</th><th class="">19</th><th class="">20</th><th class="">21</th><th class="">22</th><th class="weekend">23</th><th class="weekend">24</th><th class="">25</th><th class="">26</th><th class="">27</th><th class="">28</th><th class="">29</th><th class="weekend">30</th><th class="weekend">31</th><th class="">1</th><th class="">2</th><th class="">3</th><th class="">4</th><th class="">5</th><th class="weekend">6</th><th class="weekend">7</th><th class="">8</th><th class="">9</th><th class="">10</th><th class="">11</th><th class="">12</th><th class="weekend">13</th><th class="weekend">14</th><th class="">15</th><th class="holiday" title="SA Public Holiday">16</th><th class="">17</th><th class="">18</th><th class="">19</th><th class="weekend">20</th><th class="weekend">21</th><th class="">22</th><th class="">23</th><th class="">24</th><th class="">25</th><th class="">26</th><th class="weekend">27</th><th class="weekend">28</th><th class="">29</th><th class="">30</th><th class="">1</th><th class="">2</th><th class="">3</th><th class="weekend">4</th><th class="weekend">5</th><th class="">6</th><th class="">7</th><th class="">8</th><th class="">9</th><th class="">10</th><th class="weekend">11</th><th class="weekend">12</th><th class="">13</th><th class="">14</th><th class="">15</th><th class="">16</th><th class="">17</th><th class="weekend">18</th><th class="weekend">19</th><th class="">20</th><th class="">21</th><th class="">22</th><th class="">23</th><th class="">24</th><th class="weekend">25</th><th class="weekend">26</th><th class="">27</th><th class="">28</th><th class="">29</th><th class="">30</th><th class="">31</th><th class="weekend">1</th><th class="weekend">2</th><th class="">3</th><th class="">4</th><th class="">5</th><th class="">6</th></tr></thead>
+      <tbody id="ganttBody"><tr class="phase-row"><td class="col-id cell-id"></td><td class="col-desc cell-desc editable" title="Double-click to rename phase"><span style="display: flex; align-items: center; gap: 6px; width: 100%;"><span class="phase-name-editable" title="Double-click to rename" style="flex: 1 1 0%; overflow: hidden; text-overflow: ellipsis;">Project Governance &amp; Control Framework</span><button class="btn-add-milestone" title="Add a milestone to Project Governance &amp; Control Framework">+ Milestone</button><button class="btn-delete-phase" title="Delete this phase and all its milestones">×</button></span></td><td class="col-owner cell-owner"></td><td class="col-status cell-status"><span class="badge badge-unassigned" title="Unassigned">Unassigned</span></td><td class="col-progress cell-progress"><div class="progress-bar"><div class="progress-fill" style="width:0%;background:#6b7280"></div></div><br><span style="font-size:.62rem">0%</span></td><td class="col-start cell-date">05/04</td><td class="col-days cell-date" title="Working days (excludes weekends &amp; SA holidays)">10</td><td class="col-end cell-date">05/15</td><td class="day-cell holiday"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"><div class="phase-bar" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="phase-bar" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="phase-bar" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="phase-bar" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="phase-bar" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell today-col"><div class="phase-bar" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="phase-bar" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="phase-bar" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="phase-bar" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="phase-bar" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell holiday"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td></tr><tr><td class="col-id cell-id">M01</td><td class="col-desc cell-desc editable" title="Click to edit milestone">Define programme decision forums</td><td class="col-owner cell-owner" title="Click to assign owner">—</td><td class="col-status cell-status"><span class="badge badge-unassigned" title="Click to cycle status" onclick="cycleStatus(1)" style="cursor:pointer">Unassigned</span></td><td class="col-progress cell-progress"><div class="progress-bar"><div class="progress-fill" style="width:0%;background:#6b7280"></div></div><br><span style="font-size:.62rem">0%</span></td><td class="col-start cell-date">05/04</td><td class="col-days cell-date" title="Working days (excludes weekends &amp; SA holidays)">2</td><td class="col-end cell-date">05/05</td><td class="day-cell holiday"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell today-col"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell holiday"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td></tr><tr><td class="col-id cell-id">M02</td><td class="col-desc cell-desc editable" title="Click to edit milestone">Establish RAID framework</td><td class="col-owner cell-owner" title="Click to assign owner">—</td><td class="col-status cell-status"><span class="badge badge-unassigned" title="Click to cycle status" onclick="cycleStatus(2)" style="cursor:pointer">Unassigned</span></td><td class="col-progress cell-progress"><div class="progress-bar"><div class="progress-fill" style="width:0%;background:#6b7280"></div></div><br><span style="font-size:.62rem">0%</span></td><td class="col-start cell-date">05/06</td><td class="col-days cell-date" title="Working days (excludes weekends &amp; SA holidays)">1</td><td class="col-end cell-date">05/06</td><td class="day-cell holiday"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell today-col"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell holiday"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td></tr><tr><td class="col-id cell-id">M03</td><td class="col-desc cell-desc editable" title="Click to edit milestone">Implement change governance</td><td class="col-owner cell-owner" title="Click to assign owner">—</td><td class="col-status cell-status"><span class="badge badge-unassigned" title="Click to cycle status" onclick="cycleStatus(3)" style="cursor:pointer">Unassigned</span></td><td class="col-progress cell-progress"><div class="progress-bar"><div class="progress-fill" style="width:0%;background:#6b7280"></div></div><br><span style="font-size:.62rem">0%</span></td><td class="col-start cell-date">05/07</td><td class="col-days cell-date" title="Working days (excludes weekends &amp; SA holidays)">5</td><td class="col-end cell-date">05/13</td><td class="day-cell holiday"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell today-col"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell holiday"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td></tr><tr><td class="col-id cell-id">M04</td><td class="col-desc cell-desc editable" title="Click to edit milestone">Define quality gates</td><td class="col-owner cell-owner" title="Click to assign owner">—</td><td class="col-status cell-status"><span class="badge badge-unassigned" title="Click to cycle status" onclick="cycleStatus(4)" style="cursor:pointer">Unassigned</span></td><td class="col-progress cell-progress"><div class="progress-bar"><div class="progress-fill" style="width:0%;background:#6b7280"></div></div><br><span style="font-size:.62rem">0%</span></td><td class="col-start cell-date">05/13</td><td class="col-days cell-date" title="Working days (excludes weekends &amp; SA holidays)">2</td><td class="col-end cell-date">05/14</td><td class="day-cell holiday"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell today-col"></td><td class="day-cell"></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell holiday"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td></tr><tr><td class="col-id cell-id">M05</td><td class="col-desc cell-desc editable" title="Click to edit milestone">Align governance to enterprise</td><td class="col-owner cell-owner" title="Click to assign owner">—</td><td class="col-status cell-status"><span class="badge badge-unassigned" title="Click to cycle status" onclick="cycleStatus(5)" style="cursor:pointer">Unassigned</span></td><td class="col-progress cell-progress"><div class="progress-bar"><div class="progress-fill" style="width:0%;background:#6b7280"></div></div><br><span style="font-size:.62rem">0%</span></td><td class="col-start cell-date">05/11</td><td class="col-days cell-date" title="Working days (excludes weekends &amp; SA holidays)">5</td><td class="col-end cell-date">05/15</td><td class="day-cell holiday"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell today-col"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell holiday"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td></tr><tr class="phase-row"><td class="col-id cell-id"></td><td class="col-desc cell-desc editable" title="Double-click to rename phase"><span style="display: flex; align-items: center; gap: 6px; width: 100%;"><span class="phase-name-editable" title="Double-click to rename" style="flex: 1 1 0%; overflow: hidden; text-overflow: ellipsis;">Delivery Artefact Standards &amp; Templates</span><button class="btn-add-milestone" title="Add a milestone to Delivery Artefact Standards &amp; Templates">+ Milestone</button><button class="btn-delete-phase" title="Delete this phase and all its milestones">×</button></span></td><td class="col-owner cell-owner"></td><td class="col-status cell-status"><span class="badge badge-unassigned" title="Unassigned">Unassigned</span></td><td class="col-progress cell-progress"><div class="progress-bar"><div class="progress-fill" style="width:0%;background:#6b7280"></div></div><br><span style="font-size:.62rem">0%</span></td><td class="col-start cell-date">05/18</td><td class="col-days cell-date" title="Working days (excludes weekends &amp; SA holidays)">15</td><td class="col-end cell-date">06/05</td><td class="day-cell holiday"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell today-col"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"><div class="phase-bar" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="phase-bar" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="phase-bar" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="phase-bar" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="phase-bar" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"><div class="phase-bar" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="phase-bar" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="phase-bar" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="phase-bar" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="phase-bar" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"><div class="phase-bar" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="phase-bar" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="phase-bar" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="phase-bar" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="phase-bar" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell holiday"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td></tr><tr><td class="col-id cell-id">M06</td><td class="col-desc cell-desc editable" title="Click to edit milestone">Design requirements templates</td><td class="col-owner cell-owner" title="Click to assign owner">—</td><td class="col-status cell-status"><span class="badge badge-unassigned" title="Click to cycle status" onclick="cycleStatus(7)" style="cursor:pointer">Unassigned</span></td><td class="col-progress cell-progress"><div class="progress-bar"><div class="progress-fill" style="width:0%;background:#6b7280"></div></div><br><span style="font-size:.62rem">0%</span></td><td class="col-start cell-date">05/18</td><td class="col-days cell-date" title="Working days (excludes weekends &amp; SA holidays)">5</td><td class="col-end cell-date">05/22</td><td class="day-cell holiday"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell today-col"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell holiday"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td></tr><tr><td class="col-id cell-id">M07</td><td class="col-desc cell-desc editable" title="Click to edit milestone">Standardise design artefacts</td><td class="col-owner cell-owner" title="Click to assign owner">—</td><td class="col-status cell-status"><span class="badge badge-unassigned" title="Click to cycle status" onclick="cycleStatus(8)" style="cursor:pointer">Unassigned</span></td><td class="col-progress cell-progress"><div class="progress-bar"><div class="progress-fill" style="width:0%;background:#6b7280"></div></div><br><span style="font-size:.62rem">0%</span></td><td class="col-start cell-date">05/25</td><td class="col-days cell-date" title="Working days (excludes weekends &amp; SA holidays)">3</td><td class="col-end cell-date">05/27</td><td class="day-cell holiday"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell today-col"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell holiday"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td></tr><tr><td class="col-id cell-id">M08</td><td class="col-desc cell-desc editable" title="Click to edit milestone">Define test evidence standards</td><td class="col-owner cell-owner" title="Click to assign owner">—</td><td class="col-status cell-status"><span class="badge badge-unassigned" title="Click to cycle status" onclick="cycleStatus(9)" style="cursor:pointer">Unassigned</span></td><td class="col-progress cell-progress"><div class="progress-bar"><div class="progress-fill" style="width:0%;background:#6b7280"></div></div><br><span style="font-size:.62rem">0%</span></td><td class="col-start cell-date">05/27</td><td class="col-days cell-date" title="Working days (excludes weekends &amp; SA holidays)">3</td><td class="col-end cell-date">05/29</td><td class="day-cell holiday"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell today-col"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell holiday"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td></tr><tr><td class="col-id cell-id">M09</td><td class="col-desc cell-desc editable" title="Click to edit milestone">Create sign-off packs</td><td class="col-owner cell-owner" title="Click to assign owner">—</td><td class="col-status cell-status"><span class="badge badge-unassigned" title="Click to cycle status" onclick="cycleStatus(10)" style="cursor:pointer">Unassigned</span></td><td class="col-progress cell-progress"><div class="progress-bar"><div class="progress-fill" style="width:0%;background:#6b7280"></div></div><br><span style="font-size:.62rem">0%</span></td><td class="col-start cell-date">06/01</td><td class="col-days cell-date" title="Working days (excludes weekends &amp; SA holidays)">5</td><td class="col-end cell-date">06/05</td><td class="day-cell holiday"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell today-col"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell holiday"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td></tr><tr><td class="col-id cell-id">M10</td><td class="col-desc cell-desc editable" title="Click to edit milestone">Align to audit standards</td><td class="col-owner cell-owner" title="Click to assign owner">—</td><td class="col-status cell-status"><span class="badge badge-unassigned" title="Click to cycle status" onclick="cycleStatus(11)" style="cursor:pointer">Unassigned</span></td><td class="col-progress cell-progress"><div class="progress-bar"><div class="progress-fill" style="width:0%;background:#6b7280"></div></div><br><span style="font-size:.62rem">0%</span></td><td class="col-start cell-date">06/01</td><td class="col-days cell-date" title="Working days (excludes weekends &amp; SA holidays)">5</td><td class="col-end cell-date">06/05</td><td class="day-cell holiday"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell today-col"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell holiday"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td></tr><tr class="phase-row"><td class="col-id cell-id"></td><td class="col-desc cell-desc editable" title="Double-click to rename phase"><span style="display: flex; align-items: center; gap: 6px; width: 100%;"><span class="phase-name-editable" title="Double-click to rename" style="flex: 1 1 0%; overflow: hidden; text-overflow: ellipsis;">Stakeholder Alignment &amp; Domain Onboarding</span><button class="btn-add-milestone" title="Add a milestone to Stakeholder Alignment &amp; Domain Onboarding">+ Milestone</button><button class="btn-delete-phase" title="Delete this phase and all its milestones">×</button></span></td><td class="col-owner cell-owner"></td><td class="col-status cell-status"><span class="badge badge-unassigned" title="Unassigned">Unassigned</span></td><td class="col-progress cell-progress"><div class="progress-bar"><div class="progress-fill" style="width:0%;background:#6b7280"></div></div><br><span style="font-size:.62rem">0%</span></td><td class="col-start cell-date">06/08</td><td class="col-days cell-date" title="Working days (excludes weekends &amp; SA holidays)">5</td><td class="col-end cell-date">06/12</td><td class="day-cell holiday"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell today-col"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"><div class="phase-bar" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="phase-bar" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="phase-bar" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="phase-bar" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="phase-bar" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell holiday"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td></tr><tr><td class="col-id cell-id">M11</td><td class="col-desc cell-desc editable" title="Click to edit milestone">Identify stakeholders</td><td class="col-owner cell-owner" title="Click to assign owner">—</td><td class="col-status cell-status"><span class="badge badge-unassigned" title="Click to cycle status" onclick="cycleStatus(13)" style="cursor:pointer">Unassigned</span></td><td class="col-progress cell-progress"><div class="progress-bar"><div class="progress-fill" style="width:0%;background:#6b7280"></div></div><br><span style="font-size:.62rem">0%</span></td><td class="col-start cell-date">06/08</td><td class="col-days cell-date" title="Working days (excludes weekends &amp; SA holidays)">1</td><td class="col-end cell-date">06/08</td><td class="day-cell holiday"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell today-col"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell holiday"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td></tr><tr><td class="col-id cell-id">M14</td><td class="col-desc cell-desc editable" title="Click to edit milestone">Conduct domain walkthroughs</td><td class="col-owner cell-owner" title="Click to assign owner">—</td><td class="col-status cell-status"><span class="badge badge-unassigned" title="Click to cycle status" onclick="cycleStatus(14)" style="cursor:pointer">Unassigned</span></td><td class="col-progress cell-progress"><div class="progress-bar"><div class="progress-fill" style="width:0%;background:#6b7280"></div></div><br><span style="font-size:.62rem">0%</span></td><td class="col-start cell-date">06/09</td><td class="col-days cell-date" title="Working days (excludes weekends &amp; SA holidays)">2</td><td class="col-end cell-date">06/10</td><td class="day-cell holiday"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell today-col"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell holiday"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td></tr><tr><td class="col-id cell-id">M15</td><td class="col-desc cell-desc editable" title="Click to edit milestone">Capture business objectives</td><td class="col-owner cell-owner" title="Click to assign owner">—</td><td class="col-status cell-status"><span class="badge badge-unassigned" title="Click to cycle status" onclick="cycleStatus(15)" style="cursor:pointer">Unassigned</span></td><td class="col-progress cell-progress"><div class="progress-bar"><div class="progress-fill" style="width:0%;background:#6b7280"></div></div><br><span style="font-size:.62rem">0%</span></td><td class="col-start cell-date">06/10</td><td class="col-days cell-date" title="Working days (excludes weekends &amp; SA holidays)">2</td><td class="col-end cell-date">06/11</td><td class="day-cell holiday"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell today-col"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell holiday"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td></tr><tr><td class="col-id cell-id">M16</td><td class="col-desc cell-desc editable" title="Click to edit milestone">Agree engagement model</td><td class="col-owner cell-owner" title="Click to assign owner">—</td><td class="col-status cell-status"><span class="badge badge-unassigned" title="Click to cycle status" onclick="cycleStatus(16)" style="cursor:pointer">Unassigned</span></td><td class="col-progress cell-progress"><div class="progress-bar"><div class="progress-fill" style="width:0%;background:#6b7280"></div></div><br><span style="font-size:.62rem">0%</span></td><td class="col-start cell-date">06/11</td><td class="col-days cell-date" title="Working days (excludes weekends &amp; SA holidays)">2</td><td class="col-end cell-date">06/12</td><td class="day-cell holiday"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell today-col"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell"><div class="bar-cell" style="background: rgb(107, 114, 128);"></div></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell holiday"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td></tr><tr class="phase-row"><td class="col-id cell-id"></td><td class="col-desc cell-desc editable" title="Double-click to rename phase"><span style="display: flex; align-items: center; gap: 6px; width: 100%;"><span class="phase-name-editable" title="Double-click to rename" style="flex: 1 1 0%; overflow: hidden; text-overflow: ellipsis;">Customer &amp; Product Master Data Migration</span><button class="btn-add-milestone" title="Add a milestone to Customer &amp; Product Master Data Migration">+ Milestone</button><button class="btn-delete-phase" title="Delete this phase and all its milestones">×</button></span></td><td class="col-owner cell-owner"></td><td class="col-status cell-status"><span class="badge badge-unassigned" title="Unassigned">Unassigned</span></td><td class="col-progress cell-progress"></td><td class="col-start cell-date">—</td><td class="col-days cell-date" title="Working days (excludes weekends &amp; SA holidays)">—</td><td class="col-end cell-date">—</td><td class="day-cell holiday"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell today-col"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell holiday"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td></tr><tr class="phase-row"><td class="col-id cell-id"></td><td class="col-desc cell-desc editable" title="Double-click to rename phase"><span style="display: flex; align-items: center; gap: 6px; width: 100%;"><span class="phase-name-editable" title="Double-click to rename" style="flex: 1 1 0%; overflow: hidden; text-overflow: ellipsis;">Transaction History &amp; Financial Data Migration</span><button class="btn-add-milestone" title="Add a milestone to Transaction History &amp; Financial Data Migration">+ Milestone</button><button class="btn-delete-phase" title="Delete this phase and all its milestones">×</button></span></td><td class="col-owner cell-owner"></td><td class="col-status cell-status"><span class="badge badge-unassigned" title="Unassigned">Unassigned</span></td><td class="col-progress cell-progress"></td><td class="col-start cell-date">—</td><td class="col-days cell-date" title="Working days (excludes weekends &amp; SA holidays)">—</td><td class="col-end cell-date">—</td><td class="day-cell holiday"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell today-col"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell holiday"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td></tr><tr class="phase-row"><td class="col-id cell-id"></td><td class="col-desc cell-desc editable" title="Double-click to rename phase"><span style="display: flex; align-items: center; gap: 6px; width: 100%;"><span class="phase-name-editable" title="Double-click to rename" style="flex: 1 1 0%; overflow: hidden; text-overflow: ellipsis;">Migration Reporting Dimensions</span><button class="btn-add-milestone" title="Add a milestone to Migration Reporting Dimensions">+ Milestone</button><button class="btn-delete-phase" title="Delete this phase and all its milestones">×</button></span></td><td class="col-owner cell-owner"></td><td class="col-status cell-status"><span class="badge badge-unassigned" title="Unassigned">Unassigned</span></td><td class="col-progress cell-progress"></td><td class="col-start cell-date">—</td><td class="col-days cell-date" title="Working days (excludes weekends &amp; SA holidays)">—</td><td class="col-end cell-date">—</td><td class="day-cell holiday"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell today-col"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell holiday"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td></tr><tr class="phase-row"><td class="col-id cell-id"></td><td class="col-desc cell-desc editable" title="Double-click to rename phase"><span style="display: flex; align-items: center; gap: 6px; width: 100%;"><span class="phase-name-editable" title="Double-click to rename" style="flex: 1 1 0%; overflow: hidden; text-overflow: ellipsis;">Transaction &amp; Balance Fact Processing</span><button class="btn-add-milestone" title="Add a milestone to Transaction &amp; Balance Fact Processing">+ Milestone</button><button class="btn-delete-phase" title="Delete this phase and all its milestones">×</button></span></td><td class="col-owner cell-owner"></td><td class="col-status cell-status"><span class="badge badge-unassigned" title="Unassigned">Unassigned</span></td><td class="col-progress cell-progress"></td><td class="col-start cell-date">—</td><td class="col-days cell-date" title="Working days (excludes weekends &amp; SA holidays)">—</td><td class="col-end cell-date">—</td><td class="day-cell holiday"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell today-col"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell holiday"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td></tr><tr class="phase-row"><td class="col-id cell-id"></td><td class="col-desc cell-desc editable" title="Double-click to rename phase"><span style="display: flex; align-items: center; gap: 6px; width: 100%;"><span class="phase-name-editable" title="Double-click to rename" style="flex: 1 1 0%; overflow: hidden; text-overflow: ellipsis;">Fraud &amp; Dispute Data Migration</span><button class="btn-add-milestone" title="Add a milestone to Fraud &amp; Dispute Data Migration">+ Milestone</button><button class="btn-delete-phase" title="Delete this phase and all its milestones">×</button></span></td><td class="col-owner cell-owner"></td><td class="col-status cell-status"><span class="badge badge-unassigned" title="Unassigned">Unassigned</span></td><td class="col-progress cell-progress"></td><td class="col-start cell-date">—</td><td class="col-days cell-date" title="Working days (excludes weekends &amp; SA holidays)">—</td><td class="col-end cell-date">—</td><td class="day-cell holiday"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell today-col"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell holiday"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td></tr><tr class="phase-row"><td class="col-id cell-id"></td><td class="col-desc cell-desc editable" title="Double-click to rename phase"><span style="display: flex; align-items: center; gap: 6px; width: 100%;"><span class="phase-name-editable" title="Double-click to rename" style="flex: 1 1 0%; overflow: hidden; text-overflow: ellipsis;">Risk, Regulatory &amp; Compliance Reporting</span><button class="btn-add-milestone" title="Add a milestone to Risk, Regulatory &amp; Compliance Reporting">+ Milestone</button><button class="btn-delete-phase" title="Delete this phase and all its milestones">×</button></span></td><td class="col-owner cell-owner"></td><td class="col-status cell-status"><span class="badge badge-unassigned" title="Unassigned">Unassigned</span></td><td class="col-progress cell-progress"></td><td class="col-start cell-date">—</td><td class="col-days cell-date" title="Working days (excludes weekends &amp; SA holidays)">—</td><td class="col-end cell-date">—</td><td class="day-cell holiday"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell today-col"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell holiday"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td></tr><tr class="phase-row"><td class="col-id cell-id"></td><td class="col-desc cell-desc editable" title="Double-click to rename phase"><span style="display: flex; align-items: center; gap: 6px; width: 100%;"><span class="phase-name-editable" title="Double-click to rename" style="flex: 1 1 0%; overflow: hidden; text-overflow: ellipsis;">System Integration &amp; SIT Validation</span><button class="btn-add-milestone" title="Add a milestone to System Integration &amp; SIT Validation">+ Milestone</button><button class="btn-delete-phase" title="Delete this phase and all its milestones">×</button></span></td><td class="col-owner cell-owner"></td><td class="col-status cell-status"><span class="badge badge-unassigned" title="Unassigned">Unassigned</span></td><td class="col-progress cell-progress"></td><td class="col-start cell-date">—</td><td class="col-days cell-date" title="Working days (excludes weekends &amp; SA holidays)">—</td><td class="col-end cell-date">—</td><td class="day-cell holiday"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell today-col"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell holiday"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td></tr><tr class="phase-row"><td class="col-id cell-id"></td><td class="col-desc cell-desc editable" title="Double-click to rename phase"><span style="display: flex; align-items: center; gap: 6px; width: 100%;"><span class="phase-name-editable" title="Double-click to rename" style="flex: 1 1 0%; overflow: hidden; text-overflow: ellipsis;">User Acceptance Testing &amp; Readiness</span><button class="btn-add-milestone" title="Add a milestone to User Acceptance Testing &amp; Readiness">+ Milestone</button><button class="btn-delete-phase" title="Delete this phase and all its milestones">×</button></span></td><td class="col-owner cell-owner"></td><td class="col-status cell-status"><span class="badge badge-unassigned" title="Unassigned">Unassigned</span></td><td class="col-progress cell-progress"></td><td class="col-start cell-date">—</td><td class="col-days cell-date" title="Working days (excludes weekends &amp; SA holidays)">—</td><td class="col-end cell-date">—</td><td class="day-cell holiday"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell today-col"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell holiday"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td></tr><tr class="phase-row"><td class="col-id cell-id"></td><td class="col-desc cell-desc editable" title="Double-click to rename phase"><span style="display: flex; align-items: center; gap: 6px; width: 100%;"><span class="phase-name-editable" title="Double-click to rename" style="flex: 1 1 0%; overflow: hidden; text-overflow: ellipsis;">Cut-over, Go-live &amp; BAU Handover</span><button class="btn-add-milestone" title="Add a milestone to Cut-over, Go-live &amp; BAU Handover">+ Milestone</button><button class="btn-delete-phase" title="Delete this phase and all its milestones">×</button></span></td><td class="col-owner cell-owner"></td><td class="col-status cell-status"><span class="badge badge-unassigned" title="Unassigned">Unassigned</span></td><td class="col-progress cell-progress"></td><td class="col-start cell-date">—</td><td class="col-days cell-date" title="Working days (excludes weekends &amp; SA holidays)">—</td><td class="col-end cell-date">—</td><td class="day-cell holiday"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell today-col"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell holiday"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell weekend"></td><td class="day-cell weekend"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td><td class="day-cell"></td></tr></tbody>
+    </table>
+  </div>
+  <div class="bottom-bar">
+    <button class="add-row-btn" onclick="openAddModal()">＋ Add Milestone</button>
+    <button class="add-row-btn" onclick="addPhase()" style="color:#7c3aed">＋ Add Phase</button>
+  </div>
+</div>
+
+<!-- Edit / Add Milestone Modal -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal">
+    <h2 id="modalTitle">Edit Milestone</h2>
+    <div class="form-group">
+      <label>Phase</label>
+      <select id="editPhase"><option value="0">Project Governance &amp; Control Framework</option><option value="6">Delivery Artefact Standards &amp; Templates</option><option value="12">Stakeholder Alignment &amp; Domain Onboarding</option><option value="17">Customer &amp; Product Master Data Migration</option><option value="18">Transaction History &amp; Financial Data Migration</option><option value="19">Migration Reporting Dimensions</option><option value="20">Transaction &amp; Balance Fact Processing</option><option value="21">Fraud &amp; Dispute Data Migration</option><option value="22">Risk, Regulatory &amp; Compliance Reporting</option><option value="23">System Integration &amp; SIT Validation</option><option value="24">User Acceptance Testing &amp; Readiness</option><option value="25">Cut-over, Go-live &amp; BAU Handover</option></select>
+    </div>
+    <div class="form-group">
+      <label>Milestone ID</label>
+      <input type="text" id="editId" placeholder="e.g. M01">
+    </div>
+    <div class="form-group">
+      <label>Description</label>
+      <input type="text" id="editDesc">
+    </div>
+    <div class="form-group">
+      <label>Owner</label>
+      <select id="editOwner"><option value="">— No owner —</option><optgroup label="Sponsors/Leadership"><option value="sl1">Senior Leader 1</option><option value="sl2">Senior Leader 2</option></optgroup><optgroup label="Delivery Management"><option value="pm">Project Manager</option><option value="tl">Technical Lead</option><option value="al">Analysis Lead</option></optgroup><optgroup label="Delivery Team"><option value="ba">Business Analysts</option><option value="sa">System Analysts</option><option value="ta">Test Analysts</option><option value="dev">Developers</option></optgroup></select>
+    </div>
+    <div class="form-group">
+      <label>Status</label>
+      <select id="editStatus">
+        <option value="On track">On Track</option>
+        <option value="Low risk">Low Risk</option>
+        <option value="Med risk">Med Risk</option>
+        <option value="High risk">High Risk</option>
+        <option value="Unassigned">Unassigned</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Progress: <span id="progressLabel">0%</span></label>
+      <input type="range" id="editProgress" min="0" max="100" step="5" oninput="document.getElementById('progressLabel').textContent=this.value+'%'">
+    </div>
+    <div class="form-group">
+      <label>Start Date</label>
+      <input type="date" id="editStart" oninput="updateComputedEnd()">
+    </div>
+    <div class="form-group">
+      <label>Number of Working Days <span style="font-size:.68rem;color:#94a3b8;font-weight:400">(weekends &amp; SA holidays excluded)</span></label>
+      <input type="number" id="editDays" min="1" step="1" placeholder="e.g. 10" oninput="updateComputedEnd()">
+    </div>
+    <div class="form-group">
+      <label>End Date <span style="font-size:.68rem;color:#94a3b8;font-weight:400">(computed from start + working days)</span></label>
+      <input type="text" id="editEndDisplay" readonly="" style="background:#f1f5f9;color:#64748b;cursor:default" placeholder="—">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-danger btn-sm" id="deleteBtn" onclick="deleteRow()" style="display: inline-block;">Delete</button>
+      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveRow()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Stakeholders Modal -->
+<div class="modal-overlay" id="stakeholdersModal">
+  <div class="modal sh-modal">
+    <h2>👥 Manage Stakeholders</h2>
+    <p style="font-size:.75rem;color:#94a3b8;margin-bottom:16px;margin-top:-12px">Click a name or group to rename · × to remove · + to add</p>
+    <div id="shGroupsList"><div class="sh-group-block"><div class="sh-group-header"><span class="sh-group-label" title="Click to rename group">Sponsors/Leadership</span><button class="sh-remove-group" title="Remove group &quot;Sponsors/Leadership&quot; and all its members">×</button></div><div class="sh-person-row"><span class="sh-person-name" title="Click to rename">Senior Leader 1</span><button class="sh-remove-person" title="Remove Senior Leader 1">×</button></div><div class="sh-person-row"><span class="sh-person-name" title="Click to rename">Senior Leader 2</span><button class="sh-remove-person" title="Remove Senior Leader 2">×</button></div><button class="sh-add-person-btn">+ Add person to "Sponsors/Leadership"</button></div><div class="sh-group-block"><div class="sh-group-header"><span class="sh-group-label" title="Click to rename group">Delivery Management</span><button class="sh-remove-group" title="Remove group &quot;Delivery Management&quot; and all its members">×</button></div><div class="sh-person-row"><span class="sh-person-name" title="Click to rename">Project Manager</span><button class="sh-remove-person" title="Remove Project Manager">×</button></div><div class="sh-person-row"><span class="sh-person-name" title="Click to rename">Technical Lead</span><button class="sh-remove-person" title="Remove Technical Lead">×</button></div><div class="sh-person-row"><span class="sh-person-name" title="Click to rename">Analysis Lead</span><button class="sh-remove-person" title="Remove Analysis Lead">×</button></div><button class="sh-add-person-btn">+ Add person to "Delivery Management"</button></div><div class="sh-group-block"><div class="sh-group-header"><span class="sh-group-label" title="Click to rename group">Delivery Team</span><button class="sh-remove-group" title="Remove group &quot;Delivery Team&quot; and all its members">×</button></div><div class="sh-person-row"><span class="sh-person-name" title="Click to rename">Business Analysts</span><button class="sh-remove-person" title="Remove Business Analysts">×</button></div><div class="sh-person-row"><span class="sh-person-name" title="Click to rename">System Analysts</span><button class="sh-remove-person" title="Remove System Analysts">×</button></div><div class="sh-person-row"><span class="sh-person-name" title="Click to rename">Test Analysts</span><button class="sh-remove-person" title="Remove Test Analysts">×</button></div><div class="sh-person-row"><span class="sh-person-name" title="Click to rename">Developers</span><button class="sh-remove-person" title="Remove Developers">×</button></div><button class="sh-add-person-btn">+ Add person to "Delivery Team"</button></div></div>
+    <div style="margin-top:12px">
+      <button class="sh-add-group-btn" onclick="addStakeholderGroup()">+ Add Group</button>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" onclick="closeStakeholdersModal()">Done</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── SA PUBLIC HOLIDAYS (2024–2030) ────────────────────────────────────────────
+const SA_HOLIDAYS = new Set([
+  '2024-01-01','2024-03-21','2024-03-29','2024-04-01','2024-04-27','2024-05-01',
+  '2024-05-29','2024-06-16','2024-06-17','2024-08-09','2024-09-24','2024-12-16','2024-12-25','2024-12-26',
+  '2025-01-01','2025-03-21','2025-04-18','2025-04-21','2025-04-27','2025-04-28',
+  '2025-05-01','2025-06-16','2025-08-09','2025-09-24','2025-12-16','2025-12-25','2025-12-26',
+  '2026-01-01','2026-03-21','2026-04-03','2026-04-06','2026-04-27','2026-05-01',
+  '2026-06-16','2026-08-09','2026-08-10','2026-09-24','2026-12-16','2026-12-25','2026-12-26',
+  '2027-01-01','2027-03-21','2027-03-22','2027-03-26','2027-03-29','2027-04-27',
+  '2027-05-01','2027-06-16','2027-08-09','2027-09-24','2027-12-16','2027-12-25','2027-12-26','2027-12-27',
+  '2028-01-01','2028-03-21','2028-04-14','2028-04-17','2028-04-27','2028-05-01',
+  '2028-06-16','2028-08-09','2028-09-24','2028-09-25','2028-12-16','2028-12-25','2028-12-26',
+  '2029-01-01','2029-03-21','2029-03-30','2029-04-02','2029-04-27','2029-05-01',
+  '2029-06-16','2029-08-09','2029-09-24','2029-12-16','2029-12-17','2029-12-25','2029-12-26',
+  '2030-01-01','2030-03-21','2030-04-19','2030-04-22','2030-04-27','2030-05-01',
+  '2030-06-16','2030-06-17','2030-08-09','2030-09-24','2030-12-16','2030-12-25','2030-12-26',
+]);
+
+const STATUS_COLORS = {
+  'On track':   { bar:'#22c55e', badge:'badge-on-track' },
+  'Low risk':   { bar:'#3b82f6', badge:'badge-low' },
+  'Med risk':   { bar:'#f59e0b', badge:'badge-med' },
+  'High risk':  { bar:'#ef4444', badge:'badge-high' },
+  'Unassigned': { bar:'#6b7280', badge:'badge-unassigned' },
+};
+const STATUS_SEVERITY = { 'High risk':4,'Med risk':3,'On track':2,'Low risk':1,'Unassigned':0 };
+
+// ── STAKEHOLDERS ──────────────────────────────────────────────────────────────
+let PEOPLE = [
+  {
+    "key": "sl1",
+    "name": "Senior Leader 1",
+    "group": "Sponsors/Leadership"
+  },
+  {
+    "key": "sl2",
+    "name": "Senior Leader 2",
+    "group": "Sponsors/Leadership"
+  },
+  {
+    "key": "pm",
+    "name": "Project Manager",
+    "group": "Delivery Management"
+  },
+  {
+    "key": "tl",
+    "name": "Technical Lead",
+    "group": "Delivery Management"
+  },
+  {
+    "key": "al",
+    "name": "Analysis Lead",
+    "group": "Delivery Management"
+  },
+  {
+    "key": "ba",
+    "name": "Business Analysts",
+    "group": "Delivery Team"
+  },
+  {
+    "key": "sa",
+    "name": "System Analysts",
+    "group": "Delivery Team"
+  },
+  {
+    "key": "ta",
+    "name": "Test Analysts",
+    "group": "Delivery Team"
+  },
+  {
+    "key": "dev",
+    "name": "Developers",
+    "group": "Delivery Team"
+  }
+];
+// END_PEOPLE_MARKER
+
+let projectName = "Project Plan";
+
+// ── DATA (source of truth: Jira Epics → Phases, Stories → Milestones) ────────
+let rows = [
+  {
+    "id": "",
+    "desc": "Project Governance & Control Framework",
+    "isPhase": true
+  },
+  {
+    "id": "M01",
+    "desc": "Define programme decision forums",
+    "status": "Unassigned",
+    "progress": 0,
+    "start": "2026-05-04",
+    "days": 2,
+    "owner": "",
+    "isPhase": false
+  },
+  {
+    "id": "M02",
+    "desc": "Establish RAID framework",
+    "status": "Unassigned",
+    "progress": 0,
+    "start": "2026-05-06",
+    "days": 1,
+    "owner": "",
+    "isPhase": false
+  },
+  {
+    "id": "M03",
+    "desc": "Implement change governance",
+    "status": "Unassigned",
+    "progress": 0,
+    "start": "2026-05-07",
+    "days": 5,
+    "owner": "",
+    "isPhase": false
+  },
+  {
+    "id": "M04",
+    "desc": "Define quality gates",
+    "status": "Unassigned",
+    "progress": 0,
+    "start": "2026-05-13",
+    "days": 2,
+    "owner": "",
+    "isPhase": false
+  },
+  {
+    "id": "M05",
+    "desc": "Align governance to enterprise",
+    "status": "Unassigned",
+    "progress": 0,
+    "start": "2026-05-11",
+    "days": 5,
+    "owner": "",
+    "isPhase": false
+  },
+  {
+    "id": "",
+    "desc": "Delivery Artefact Standards & Templates",
+    "isPhase": true
+  },
+  {
+    "id": "M06",
+    "desc": "Design requirements templates",
+    "status": "Unassigned",
+    "progress": 0,
+    "start": "2026-05-18",
+    "days": 5,
+    "owner": "",
+    "isPhase": false
+  },
+  {
+    "id": "M07",
+    "desc": "Standardise design artefacts",
+    "status": "Unassigned",
+    "progress": 0,
+    "start": "2026-05-25",
+    "days": 3,
+    "owner": "",
+    "isPhase": false
+  },
+  {
+    "id": "M08",
+    "desc": "Define test evidence standards",
+    "status": "Unassigned",
+    "progress": 0,
+    "start": "2026-05-27",
+    "days": 3,
+    "owner": "",
+    "isPhase": false
+  },
+  {
+    "id": "M09",
+    "desc": "Create sign-off packs",
+    "status": "Unassigned",
+    "progress": 0,
+    "start": "2026-06-01",
+    "days": 5,
+    "owner": "",
+    "isPhase": false
+  },
+  {
+    "id": "M10",
+    "desc": "Align to audit standards",
+    "status": "Unassigned",
+    "progress": 0,
+    "start": "2026-06-01",
+    "days": 5,
+    "owner": "",
+    "isPhase": false
+  },
+  {
+    "id": "",
+    "desc": "Stakeholder Alignment & Domain Onboarding",
+    "isPhase": true
+  },
+  {
+    "id": "M11",
+    "desc": "Identify stakeholders",
+    "status": "Unassigned",
+    "progress": 0,
+    "start": "2026-06-08",
+    "days": 1,
+    "owner": "",
+    "isPhase": false
+  },
+  {
+    "id": "M14",
+    "desc": "Conduct domain walkthroughs",
+    "status": "Unassigned",
+    "progress": 0,
+    "start": "2026-06-09",
+    "days": 2,
+    "owner": "",
+    "isPhase": false
+  },
+  {
+    "id": "M15",
+    "desc": "Capture business objectives",
+    "status": "Unassigned",
+    "progress": 0,
+    "start": "2026-06-10",
+    "days": 2,
+    "owner": "",
+    "isPhase": false
+  },
+  {
+    "id": "M16",
+    "desc": "Agree engagement model",
+    "status": "Unassigned",
+    "progress": 0,
+    "start": "2026-06-11",
+    "days": 2,
+    "owner": "",
+    "isPhase": false
+  },
+  {
+    "id": "",
+    "desc": "Customer & Product Master Data Migration",
+    "isPhase": true
+  },
+  {
+    "id": "",
+    "desc": "Transaction History & Financial Data Migration",
+    "isPhase": true
+  },
+  {
+    "id": "",
+    "desc": "Migration Reporting Dimensions",
+    "isPhase": true
+  },
+  {
+    "id": "",
+    "desc": "Transaction & Balance Fact Processing",
+    "isPhase": true
+  },
+  {
+    "id": "",
+    "desc": "Fraud & Dispute Data Migration",
+    "isPhase": true
+  },
+  {
+    "id": "",
+    "desc": "Risk, Regulatory & Compliance Reporting",
+    "isPhase": true
+  },
+  {
+    "id": "",
+    "desc": "System Integration & SIT Validation",
+    "isPhase": true
+  },
+  {
+    "id": "",
+    "desc": "User Acceptance Testing & Readiness",
+    "isPhase": true
+  },
+  {
+    "id": "",
+    "desc": "Cut-over, Go-live & BAU Handover",
+    "isPhase": true
+  }
+];
+// END_ROWS_MARKER
+
+// ── PHASE HELPERS ─────────────────────────────────────────────────────────────
+function getPhaseChildren(phaseIdx){
+  const c=[];
+  for(let i=phaseIdx+1;i<rows.length;i++){ if(rows[i].isPhase)break; c.push(rows[i]); }
+  return c;
+}
+function getPhaseChildrenRange(phaseIdx){
+  let end=rows.length;
+  for(let i=phaseIdx+1;i<rows.length;i++){ if(rows[i].isPhase){end=i;break;} }
+  return {startIdx:phaseIdx+1,endIdx:end};
+}
+function getPhaseIndices(){ return rows.map((r,i)=>r.isPhase?i:-1).filter(i=>i!==-1); }
+function findOwningPhaseIdx(milestoneIdx){
+  for(let i=milestoneIdx-1;i>=0;i--){ if(rows[i].isPhase)return i; }
+  return -1;
+}
+function computePhase(phaseIdx){
+  const children=getPhaseChildren(phaseIdx);
+  if(!children.length) return {status:'Unassigned',progress:0,start:null,end:null};
+  const starts=children.map(c=>parseDate(c.start));
+  const ends  =children.map(c=>parseDate(rowEnd(c)));
+  const start =new Date(Math.min(...starts));
+  const end   =new Date(Math.max(...ends));
+  let worstStatus='Unassigned',worstSev=-1;
+  children.forEach(c=>{ const sev=STATUS_SEVERITY[c.status]??0; if(sev>worstSev){worstSev=sev;worstStatus=c.status;} });
+  let totalWeight=0,weightedSum=0;
+  children.forEach(c=>{ const dur=Math.max(1,c.days); weightedSum+=c.progress*dur; totalWeight+=dur; });
+  const progress=totalWeight?Math.round(weightedSum/totalWeight):0;
+  return {status:worstStatus,progress,start:fmtDate(start),end:fmtDate(end)};
+}
+
+// ── AUTO-ADJUST PHASES (shift forward only) ───────────────────────────────────
+function autoAdjustPhases(){
+  const phaseIndices=getPhaseIndices();
+  for(let pi=1;pi<phaseIndices.length;pi++){
+    const prevIdx=phaseIndices[pi-1], curIdx=phaseIndices[pi];
+    const prevChildren=getPhaseChildren(prevIdx); if(!prevChildren.length)continue;
+    const prevEnd=new Date(Math.max(...prevChildren.map(c=>parseDate(rowEnd(c)))));
+    prevEnd.setHours(0,0,0,0);
+    const curChildren=getPhaseChildren(curIdx); if(!curChildren.length)continue;
+    const minCurStart=new Date(Math.min(...curChildren.map(c=>parseDate(c.start))));
+    minCurStart.setHours(0,0,0,0);
+    const targetStart=nextWorkingDay(addDays(prevEnd,1));
+    if(minCurStart<targetStart){
+      const shiftDays=daysBetween(minCurStart,targetStart);
+      curChildren.forEach(c=>{ c.start=fmtDate(addDays(parseDate(c.start),shiftDays)); });
+    }
+  }
+}
+
+// ── DATE HELPERS ──────────────────────────────────────────────────────────────
+function parseDate(s){ const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); }
+function fmtDate(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function addDays(d,n){ const r=new Date(d); r.setDate(r.getDate()+n); return r; }
+function daysBetween(a,b){ const da=new Date(a); da.setHours(0,0,0,0); const db=new Date(b); db.setHours(0,0,0,0); return Math.round((db-da)/(864e5)); }
+function isWeekend(d){ const w=d.getDay(); return w===0||w===6; }
+function isHoliday(d){ return SA_HOLIDAYS.has(fmtDate(d)); }
+function isWorkingDay(d){ return !isWeekend(d)&&!isHoliday(d); }
+function nextWorkingDay(d){ let r=new Date(d); r.setHours(0,0,0,0); while(!isWorkingDay(r))r=addDays(r,1); return r; }
+function addWorkingDays(start,n){
+  if(n<1){ const d=new Date(start); d.setHours(0,0,0,0); return d; }
+  let d=new Date(start); d.setHours(0,0,0,0);
+  while(!isWorkingDay(d)) d=addDays(d,1);
+  let count=1;
+  while(count<n){ d=addDays(d,1); if(isWorkingDay(d))count++; }
+  return d;
+}
+function workingDaysBetween(a,b){
+  let da=new Date(a); da.setHours(0,0,0,0); const db=new Date(b); db.setHours(0,0,0,0);
+  if(da>db)return 0; let count=0;
+  while(da<=db){ if(isWorkingDay(da))count++; da=addDays(da,1); }
+  return count;
+}
+function getMonths(start,end){
+  const months=[]; let cur=new Date(start.getFullYear(),start.getMonth(),1);
+  while(cur<=end){
+    const mStart=new Date(Math.max(cur,start));
+    const mEnd=new Date(Math.min(new Date(cur.getFullYear(),cur.getMonth()+1,0),end));
+    months.push({label:cur.toLocaleString('default',{month:'short',year:'numeric'}),start:mStart,end:mEnd});
+    cur=new Date(cur.getFullYear(),cur.getMonth()+1,1);
+  }
+  return months;
+}
+function rowEnd(r){ if(!r.start||!r.days)return null; return fmtDate(addWorkingDays(parseDate(r.start),r.days)); }
+
+function statusBadge(status,clickable,idx){
+  const s=STATUS_COLORS[status]||STATUS_COLORS['Unassigned'];
+  const attrs=clickable?`title="Click to cycle status" onclick="cycleStatus(${idx})" style="cursor:pointer"`:`title="${status}"`;
+  return `<span class="badge ${s.badge}" ${attrs}>${status}</span>`;
+}
+function progressBar(pct,status){
+  const color=(STATUS_COLORS[status]||STATUS_COLORS['Unassigned']).bar;
+  return `<div class="progress-bar"><div class="progress-fill" style="width:${pct}%;background:${color}"></div></div><br/><span style="font-size:.62rem">${pct}%</span>`;
+}
+
+// ── PROJECT NAME EDIT ─────────────────────────────────────────────────────────
+let _prevProjectName='';
+function startEditProjectName(){
+  _prevProjectName=projectName;
+  document.getElementById('projectNameDisplay').style.display='none';
+  document.getElementById('projectEditHint').style.display='none';
+  const inp=document.getElementById('projectNameInput');
+  inp.style.display='inline-block'; inp.value=projectName; inp.focus(); inp.select();
+}
+function finishEditProjectName(){
+  const v=document.getElementById('projectNameInput').value.trim();
+  if(v) projectName=v; _applyProjectName(); markDirty();
+}
+function cancelEditProjectName(){ projectName=_prevProjectName; _applyProjectName(); }
+function _applyProjectName(){
+  document.getElementById('projectNameSpan').textContent=projectName;
+  document.getElementById('projectNameDisplay').style.display='inline';
+  document.getElementById('projectNameInput').style.display='none';
+  document.getElementById('projectEditHint').style.display='inline';
+  document.title=`${projectName} – Gantt Chart`;
+}
+
+// ── VIEW STATE ────────────────────────────────────────────────────────────────
+let viewStart,viewEnd;
+function computeDefaultView(){
+  const milestones=rows.filter(r=>!r.isPhase);
+  if(!milestones.length){ viewStart=addDays(new Date(),-3); viewEnd=addDays(new Date(),30); return; }
+  const allStarts=milestones.map(r=>parseDate(r.start));
+  const allEnds  =milestones.map(r=>parseDate(rowEnd(r)));
+  viewStart=addDays(new Date(Math.min(...allStarts)),-3);
+  viewEnd  =addDays(new Date(Math.max(...allEnds)),  3);
+}
+function resetView(){
+  computeDefaultView();
+  document.getElementById('viewStart').value=fmtDate(viewStart);
+  document.getElementById('viewEnd').value  =fmtDate(viewEnd);
+  renderGantt();
+}
+function scrollToToday(){
+  const today=new Date(); today.setHours(0,0,0,0);
+  if(today<viewStart||today>viewEnd){alert('Today is outside the current view range.');return;}
+  const wrapper=document.getElementById('ganttWrapper');
+  const dayIdx=daysBetween(viewStart,today);
+  const FIXED_W=848; // id52+desc240+owner130+status110+progress80+start90+days56+end90
+  wrapper.scrollLeft=FIXED_W+dayIdx*18-wrapper.clientWidth/2;
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+function renderGantt(){
+  const vsVal=document.getElementById('viewStart').value;
+  const veVal=document.getElementById('viewEnd').value;
+  if(vsVal) viewStart=parseDate(vsVal);
+  if(veVal) viewEnd  =parseDate(veVal);
+  const today=new Date(); today.setHours(0,0,0,0);
+  const totalDays=daysBetween(viewStart,viewEnd)+1;
+  const days=[]; for(let i=0;i<totalDays;i++) days.push(addDays(viewStart,i));
+  const months=getMonths(viewStart,viewEnd);
+
+  // ── HEADER ──
+  const head=document.getElementById('ganttHead');
+  head.innerHTML='';
+
+  // Month header row
+  const mRow=document.createElement('tr'); mRow.className='month-header-row';
+  const mCols=[
+    {text:'',     cls:'col-id'},
+    {text:'Milestone', cls:'col-desc',     white:true},
+    {text:'Owner',     cls:'col-owner'},
+    {text:'Status',    cls:'col-status'},
+    {text:'Progress',  cls:'col-progress', white:true},
+    {text:'Start',     cls:'col-start'},
+    {text:'Days',      cls:'col-days',     title:'Working days (excludes weekends & SA holidays)'},
+    {text:'End',       cls:'col-end'},
+  ];
+  mCols.forEach(({text,cls,white,title})=>{
+    const th=document.createElement('th');
+    th.className=cls; th.textContent=text;
+    if(white){ th.style.background='#fff'; th.style.color='#64748b'; }
+    if(title) th.title=title;
+    mRow.appendChild(th);
+  });
+  months.forEach(m=>{
+    const span=daysBetween(m.start,m.end)+1;
+    const th=document.createElement('th');
+    th.colSpan=span; th.textContent=m.label;
+    th.style.borderLeft='2px solid #cbd5e1';
+    mRow.appendChild(th);
+  });
+  head.appendChild(mRow);
+
+  // Day header row
+  const dRow=document.createElement('tr'); dRow.className='day-header-row';
+  ['col-id','col-desc','col-owner','col-status','col-progress','col-start','col-days','col-end'].forEach(cls=>{
+    const th=document.createElement('th'); th.className=cls; dRow.appendChild(th);
+  });
+  days.forEach(d=>{
+    const th=document.createElement('th');
+    th.textContent=d.getDate();
+    const isWE=isWeekend(d), isHol=isHoliday(d), isTd=d.toDateString()===today.toDateString();
+    let cls=''; if(isHol)cls+='holiday '; else if(isWE)cls+='weekend '; if(isTd)cls+='today-col ';
+    th.className=cls.trim();
+    if(isHol) th.title='SA Public Holiday';
+    dRow.appendChild(th);
+  });
+  head.appendChild(dRow);
+
+  // ── BODY ──
+  const body=document.getElementById('ganttBody');
+  body.innerHTML='';
+
+  rows.forEach((row,rowIdx)=>{
+    let displayRow=row;
+    if(row.isPhase){ const computed=computePhase(rowIdx); displayRow={...row,...computed}; }
+
+    const tr=document.createElement('tr');
+    if(row.isPhase) tr.className='phase-row';
+
+    // ID cell
+    const tdId=document.createElement('td');
+    tdId.className='col-id cell-id'; tdId.textContent=row.id||''; tr.appendChild(tdId);
+
+    // Description cell
+    const tdDesc=document.createElement('td');
+    tdDesc.className='col-desc cell-desc editable';
+    tdDesc.title=row.isPhase?'Double-click to rename phase':'Click to edit milestone';
+    if(row.isPhase){
+      const wrap=document.createElement('span');
+      wrap.style.cssText='display:flex;align-items:center;gap:6px;width:100%';
+      const span=document.createElement('span');
+      span.className='phase-name-editable'; span.textContent=row.desc;
+      span.title='Double-click to rename'; span.style.flex='1';
+      span.style.overflow='hidden'; span.style.textOverflow='ellipsis';
+      span.ondblclick=(e)=>{ e.stopPropagation(); startInlinePhaseEdit(rowIdx,span); };
+      const addBtn=document.createElement('button');
+      addBtn.className='btn-add-milestone'; addBtn.textContent='+ Milestone';
+      addBtn.title=`Add a milestone to ${row.desc}`;
+      addBtn.onclick=(e)=>{ e.stopPropagation(); openAddModal(rowIdx); };
+      const delBtn=document.createElement('button');
+      delBtn.className='btn-delete-phase'; delBtn.textContent='×';
+      delBtn.title='Delete this phase and all its milestones';
+      delBtn.onclick=(e)=>{ e.stopPropagation(); deletePhase(rowIdx); };
+      wrap.appendChild(span); wrap.appendChild(addBtn); wrap.appendChild(delBtn);
+      tdDesc.appendChild(wrap); tdDesc.onclick=null;
+    } else {
+      tdDesc.textContent=row.desc; tdDesc.onclick=()=>openEditModal(rowIdx);
+    }
+    tr.appendChild(tdDesc);
+
+    // Owner cell
+    const tdOwner=document.createElement('td');
+    tdOwner.className='col-owner cell-owner';
+    if(!row.isPhase){
+      const ownerPerson=PEOPLE.find(p=>p.key===(row.owner||''));
+      tdOwner.textContent=ownerPerson?ownerPerson.name:'—';
+      tdOwner.onclick=()=>openEditModal(rowIdx);
+      tdOwner.title='Click to assign owner';
+    }
+    tr.appendChild(tdOwner);
+
+    // Status cell
+    const tdStatus=document.createElement('td'); tdStatus.className='col-status cell-status';
+    tdStatus.innerHTML=row.isPhase?statusBadge(displayRow.status,false,rowIdx):statusBadge(row.status,true,rowIdx);
+    tr.appendChild(tdStatus);
+
+    // Progress cell
+    const tdProg=document.createElement('td'); tdProg.className='col-progress cell-progress';
+    if(displayRow.start) tdProg.innerHTML=progressBar(displayRow.progress,displayRow.status);
+    tr.appendChild(tdProg);
+
+    // Start cell
+    const tdStart=document.createElement('td'); tdStart.className='col-start cell-date';
+    tdStart.textContent=displayRow.start?displayRow.start.slice(5).replace('-','/'):'—';
+    tr.appendChild(tdStart);
+
+    // Days cell
+    const tdDays=document.createElement('td'); tdDays.className='col-days cell-date';
+    tdDays.title='Working days (excludes weekends & SA holidays)';
+    if(row.isPhase){
+      tdDays.textContent=(displayRow.start&&displayRow.end)?workingDaysBetween(parseDate(displayRow.start),parseDate(displayRow.end)):'—';
+    } else { tdDays.textContent=row.days; }
+    tr.appendChild(tdDays);
+
+    // End cell
+    const tdEnd=document.createElement('td'); tdEnd.className='col-end cell-date';
+    const endStr=row.isPhase?displayRow.end:rowEnd(row);
+    tdEnd.textContent=endStr?endStr.slice(5).replace('-','/'):'—';
+    tr.appendChild(tdEnd);
+
+    // Gantt bar cells
+    const effectiveEnd=row.isPhase?displayRow.end:rowEnd(row);
+    if(displayRow.start&&effectiveEnd){
+      const rStart=parseDate(displayRow.start); rStart.setHours(0,0,0,0);
+      const rEnd  =parseDate(effectiveEnd);     rEnd.setHours(0,0,0,0);
+      const barColor=(STATUS_COLORS[displayRow.status]||STATUS_COLORS['Unassigned']).bar;
+      const totalWorkSpan=workingDaysBetween(rStart,rEnd)||1;
+      const doneWork=!row.isPhase&&displayRow.progress>0?Math.round(totalWorkSpan*(displayRow.progress/100)):0;
+      let workIdx=0;
+      days.forEach(d=>{
+        const td=document.createElement('td');
+        const isWE=isWeekend(d),isHol=isHoliday(d);
+        let cls='day-cell';
+        if(isHol)cls+=' holiday'; else if(isWE)cls+=' weekend';
+        if(d.toDateString()===today.toDateString())cls+=' today-col';
+        td.className=cls;
+        if(d>=rStart&&d<=rEnd&&isWorkingDay(d)){
+          const bar=document.createElement('div');
+          bar.className=row.isPhase?'phase-bar':'bar-cell';
+          bar.style.background=barColor;
+          if(!row.isPhase&&displayRow.progress>0) bar.style.opacity=workIdx<doneWork?'1':'.35';
+          td.appendChild(bar); workIdx++;
+        }
+        tr.appendChild(td);
+      });
+    } else {
+      days.forEach(d=>{
+        const td=document.createElement('td');
+        const isWE=isWeekend(d),isHol=isHoliday(d);
+        let cls='day-cell';
+        if(isHol)cls+=' holiday'; else if(isWE)cls+=' weekend';
+        if(d.toDateString()===today.toDateString())cls+=' today-col';
+        td.className=cls; tr.appendChild(td);
+      });
+    }
+    body.appendChild(tr);
+  });
+
+  updateHeaderMeta();
+}
+
+// ── INLINE PHASE NAME EDIT ────────────────────────────────────────────────────
+function startInlinePhaseEdit(rowIdx,spanEl){
+  const input=document.createElement('input');
+  input.type='text'; input.className='phase-name-input'; input.value=rows[rowIdx].desc;
+  spanEl.replaceWith(input); input.focus(); input.select();
+  let committed=false;
+  function commit(){
+    if(committed)return; committed=true;
+    const val=input.value.trim();
+    if(val&&val!==rows[rowIdx].desc){ rows[rowIdx].desc=val; markDirty(); }
+    renderGantt();
+  }
+  input.onblur=commit;
+  input.onkeydown=(e)=>{ if(e.key==='Enter')commit(); if(e.key==='Escape'){committed=true;renderGantt();} };
+}
+
+function updateHeaderMeta(){
+  const milestones=rows.filter(r=>!r.isPhase);
+  if(!milestones.length){
+    document.getElementById('headerDateRange').textContent='No milestones yet';
+    document.getElementById('headerProgress').textContent='0% overall progress'; return;
+  }
+  const allStarts=milestones.map(r=>r.start).sort();
+  const allEnds  =milestones.map(r=>rowEnd(r)).sort();
+  document.getElementById('headerDateRange').textContent=`${allStarts[0]} → ${allEnds[allEnds.length-1]}`;
+  const avg=Math.round(milestones.reduce((s,r)=>s+r.progress,0)/milestones.length);
+  document.getElementById('headerProgress').textContent=`${avg}% overall progress`;
+}
+
+// ── STATUS / OWNER CYCLE ──────────────────────────────────────────────────────
+const STATUS_ORDER=['On track','Low risk','Med risk','High risk','Unassigned'];
+function cycleStatus(idx){
+  if(rows[idx].isPhase)return;
+  const cur=rows[idx].status;
+  rows[idx].status=STATUS_ORDER[(STATUS_ORDER.indexOf(cur)+1)%STATUS_ORDER.length];
+  renderGantt(); markDirty();
+}
+
+// ── PHASE MANAGEMENT ──────────────────────────────────────────────────────────
+function addPhase(){
+  const phaseCount=rows.filter(r=>r.isPhase).length+1;
+  rows.push({id:'',desc:`Phase ${phaseCount}`,isPhase:true});
+  renderGantt(); markDirty();
+  setTimeout(()=>{ const w=document.getElementById('ganttWrapper'); w.scrollTop=w.scrollHeight; },50);
+}
+function deletePhase(phaseIdx){
+  const phase=rows[phaseIdx]; const children=getPhaseChildren(phaseIdx);
+  const msg=children.length>0
+    ?`Delete phase "${phase.desc}" and its ${children.length} milestone${children.length>1?'s':''}?`
+    :`Delete phase "${phase.desc}"?`;
+  if(!confirm(msg))return;
+  rows.splice(phaseIdx,1+children.length);
+  autoAdjustPhases(); renderGantt(); markDirty();
+}
+
+// ── MILESTONE MODAL ───────────────────────────────────────────────────────────
+let editingIdx=null, _pendingPhaseIdx=null;
+
+function populatePhaseSelect(selectedPhaseIdx){
+  const sel=document.getElementById('editPhase'); sel.innerHTML='';
+  const phaseIndices=getPhaseIndices();
+  if(!phaseIndices.length){
+    const opt=document.createElement('option'); opt.value=''; opt.textContent='(no phase)'; sel.appendChild(opt); return;
+  }
+  phaseIndices.forEach(idx=>{
+    const opt=document.createElement('option'); opt.value=idx; opt.textContent=rows[idx].desc;
+    if(selectedPhaseIdx!==null&&selectedPhaseIdx===idx) opt.selected=true;
+    sel.appendChild(opt);
+  });
+}
+
+function populateOwnerSelect(currentOwner){
+  const sel=document.getElementById('editOwner');
+  sel.innerHTML='<option value="">— No owner —</option>';
+  // Group people
+  const groups={};
+  PEOPLE.forEach(p=>{ (groups[p.group]=groups[p.group]||[]).push(p); });
+  Object.entries(groups).forEach(([grp,people])=>{
+    const optgroup=document.createElement('optgroup'); optgroup.label=grp;
+    people.forEach(p=>{
+      const opt=document.createElement('option'); opt.value=p.key; opt.textContent=p.name;
+      if(p.key===currentOwner) opt.selected=true;
+      optgroup.appendChild(opt);
+    });
+    sel.appendChild(optgroup);
+  });
+}
+
+function openEditModal(idx){
+  if(rows[idx].isPhase)return;
+  editingIdx=idx; _pendingPhaseIdx=null;
+  const r=rows[idx];
+  document.getElementById('modalTitle').textContent='Edit Milestone';
+  populatePhaseSelect(findOwningPhaseIdx(idx));
+  populateOwnerSelect(r.owner||'');
+  document.getElementById('editId').value=r.id;
+  document.getElementById('editDesc').value=r.desc;
+  document.getElementById('editStatus').value=r.status;
+  document.getElementById('editProgress').value=r.progress;
+  document.getElementById('progressLabel').textContent=r.progress+'%';
+  document.getElementById('editStart').value=r.start;
+  document.getElementById('editDays').value=r.days;
+  updateComputedEnd();
+  document.getElementById('deleteBtn').style.display='inline-block';
+  document.getElementById('editModal').classList.add('show');
+  setTimeout(()=>document.getElementById('editDesc').focus(),50);
+}
+
+function openAddModal(targetPhaseIdx){
+  editingIdx=null;
+  _pendingPhaseIdx=(typeof targetPhaseIdx==='number')?targetPhaseIdx:null;
+  let defaultStart=nextWorkingDay(new Date());
+  if(_pendingPhaseIdx!==null){
+    const children=getPhaseChildren(_pendingPhaseIdx);
+    if(children.length){ const lastEnd=new Date(Math.max(...children.map(c=>parseDate(rowEnd(c))))); defaultStart=nextWorkingDay(addDays(lastEnd,1)); }
+    else {
+      const phaseIndices=getPhaseIndices(); const myPos=phaseIndices.indexOf(_pendingPhaseIdx);
+      if(myPos>0){ const prevChildren=getPhaseChildren(phaseIndices[myPos-1]); if(prevChildren.length){ const prevEnd=new Date(Math.max(...prevChildren.map(c=>parseDate(rowEnd(c))))); defaultStart=nextWorkingDay(addDays(prevEnd,1)); } }
+    }
+  } else {
+    const phaseIndices=getPhaseIndices();
+    if(phaseIndices.length){
+      const lastPhaseIdx=phaseIndices[phaseIndices.length-1];
+      const children=getPhaseChildren(lastPhaseIdx);
+      if(children.length){ const lastEnd=new Date(Math.max(...children.map(c=>parseDate(rowEnd(c))))); defaultStart=nextWorkingDay(addDays(lastEnd,1)); }
+      _pendingPhaseIdx=lastPhaseIdx;
+    }
+  }
+  document.getElementById('modalTitle').textContent='Add Milestone';
+  populatePhaseSelect(_pendingPhaseIdx);
+  populateOwnerSelect('');
+  document.getElementById('editId').value=suggestNextId();
+  document.getElementById('editDesc').value='';
+  document.getElementById('editStatus').value='Unassigned';
+  document.getElementById('editProgress').value=0;
+  document.getElementById('progressLabel').textContent='0%';
+  document.getElementById('editStart').value=fmtDate(defaultStart);
+  document.getElementById('editDays').value=5;
+  updateComputedEnd();
+  document.getElementById('deleteBtn').style.display='none';
+  document.getElementById('editModal').classList.add('show');
+  setTimeout(()=>document.getElementById('editDesc').focus(),50);
+}
+
+// AC #4: auto-number – find max existing M-number, suggest next; never renumber
+function suggestNextId(){
+  const milestones=rows.filter(r=>!r.isPhase);
+  let maxNum=0;
+  milestones.forEach(m=>{ const match=(m.id||'').match(/^M(\d+)$/i); if(match) maxNum=Math.max(maxNum,parseInt(match[1])); });
+  return 'M'+String(maxNum+1).padStart(2,'0');
+}
+
+function updateComputedEnd(){
+  const start=document.getElementById('editStart').value;
+  const days =parseInt(document.getElementById('editDays').value);
+  const disp =document.getElementById('editEndDisplay');
+  if(start&&days>=1){ disp.value=fmtDate(addWorkingDays(parseDate(start),days)); } else { disp.value=''; }
+}
+
+function closeModal(){
+  document.getElementById('editModal').classList.remove('show');
+  editingIdx=null; _pendingPhaseIdx=null;
+}
+
+function saveRow(){
+  const id   =document.getElementById('editId').value.trim();
+  const desc =document.getElementById('editDesc').value.trim();
+  const owner=document.getElementById('editOwner').value;
+  const status=document.getElementById('editStatus').value;
+  const prog =parseInt(document.getElementById('editProgress').value);
+  const start=document.getElementById('editStart').value;
+  const days =parseInt(document.getElementById('editDays').value);
+  const phaseSelVal=document.getElementById('editPhase').value;
+  const targetPhaseIdx=phaseSelVal===''?null:parseInt(phaseSelVal);
+  if(!desc||!start||!(days>=1)){alert('Description, Start Date and Number of Working Days are required.');return;}
+  const newRow={id,desc,status,progress:prog,start,days,owner,isPhase:false};
+  if(editingIdx!==null){
+    const currentOwner=findOwningPhaseIdx(editingIdx);
+    if(targetPhaseIdx!==null&&targetPhaseIdx!==currentOwner){
+      rows.splice(editingIdx,1);
+      let insertAt=targetPhaseIdx+1;
+      for(let i=insertAt;i<rows.length;i++){ if(rows[i].isPhase){insertAt=i;break;} insertAt=i+1; }
+      rows.splice(insertAt,0,newRow);
+    } else { rows[editingIdx]=newRow; }
+  } else {
+    if(targetPhaseIdx!==null){
+      const {endIdx}=getPhaseChildrenRange(targetPhaseIdx);
+      rows.splice(endIdx,0,newRow);
+    } else {
+      if(!getPhaseIndices().length) rows.push({id:'',desc:'Phase 1',isPhase:true});
+      rows.push(newRow);
+    }
+  }
+  closeModal(); autoAdjustPhases(); renderGantt(); markDirty();
+}
+
+function deleteRow(){
+  if(editingIdx===null)return;
+  if(!confirm(`Delete "${rows[editingIdx].desc}"?`))return;
+  rows.splice(editingIdx,1);
+  closeModal(); autoAdjustPhases(); renderGantt(); markDirty();
+}
+
+// ── STAKEHOLDERS MODAL ────────────────────────────────────────────────────────
+function openStakeholdersModal(){
+  renderStakeholdersList();
+  document.getElementById('stakeholdersModal').classList.add('show');
+}
+function closeStakeholdersModal(){
+  document.getElementById('stakeholdersModal').classList.remove('show');
+  renderGantt(); // refresh owner column after edits
+}
+
+function renderStakeholdersList(){
+  const container=document.getElementById('shGroupsList');
+  container.innerHTML='';
+  // Build groups
+  const groups={};
+  const groupOrder=[];
+  PEOPLE.forEach(p=>{ if(!groups[p.group]){groups[p.group]=[];groupOrder.push(p.group);} groups[p.group].push(p); });
+  groupOrder.forEach(grp=>{
+    const block=document.createElement('div'); block.className='sh-group-block';
+    // Group header
+    const hdr=document.createElement('div'); hdr.className='sh-group-header';
+    const grpLabel=document.createElement('span'); grpLabel.className='sh-group-label';
+    grpLabel.textContent=grp; grpLabel.title='Click to rename group';
+    grpLabel.onclick=()=>renameGroup(grp);
+    const removeGrpBtn=document.createElement('button'); removeGrpBtn.className='sh-remove-group';
+    removeGrpBtn.textContent='×'; removeGrpBtn.title=`Remove group "${grp}" and all its members`;
+    removeGrpBtn.onclick=()=>removeGroup(grp);
+    hdr.appendChild(grpLabel); hdr.appendChild(removeGrpBtn);
+    block.appendChild(hdr);
+    // People in group
+    groups[grp].forEach(p=>{
+      const pRow=document.createElement('div'); pRow.className='sh-person-row';
+      const pName=document.createElement('span'); pName.className='sh-person-name';
+      pName.textContent=p.name; pName.title='Click to rename'; pName.onclick=()=>renamePerson(p.key);
+      const pRemove=document.createElement('button'); pRemove.className='sh-remove-person';
+      pRemove.textContent='×'; pRemove.title=`Remove ${p.name}`;
+      pRemove.onclick=()=>removePerson(p.key);
+      pRow.appendChild(pName); pRow.appendChild(pRemove);
+      block.appendChild(pRow);
+    });
+    // Add person button
+    const addBtn=document.createElement('button'); addBtn.className='sh-add-person-btn';
+    addBtn.textContent=`+ Add person to "${grp}"`; addBtn.onclick=()=>addPersonToGroup(grp);
+    block.appendChild(addBtn);
+    container.appendChild(block);
+  });
+}
+
+function renameGroup(oldName){
+  const newName=(prompt('Rename group:',oldName)||'').trim();
+  if(!newName||newName===oldName)return;
+  PEOPLE.forEach(p=>{ if(p.group===oldName)p.group=newName; });
+  markDirty(); renderStakeholdersList();
+}
+function removeGroup(grp){
+  if(!confirm(`Remove group "${grp}" and all its members?`))return;
+  // Clear owner refs
+  const keys=PEOPLE.filter(p=>p.group===grp).map(p=>p.key);
+  rows.forEach(r=>{ if(!r.isPhase&&keys.includes(r.owner)) r.owner=''; });
+  PEOPLE=PEOPLE.filter(p=>p.group!==grp);
+  markDirty(); renderStakeholdersList();
+}
+function renamePerson(key){
+  const p=PEOPLE.find(q=>q.key===key); if(!p)return;
+  const newName=(prompt('Rename person:',p.name)||'').trim();
+  if(!newName||newName===p.name)return;
+  p.name=newName; markDirty(); renderStakeholdersList();
+}
+function removePerson(key){
+  const p=PEOPLE.find(q=>q.key===key); if(!p)return;
+  if(!confirm(`Remove "${p.name}" from all owner assignments?`))return;
+  rows.forEach(r=>{ if(!r.isPhase&&r.owner===key) r.owner=''; });
+  PEOPLE=PEOPLE.filter(q=>q.key!==key);
+  markDirty(); renderStakeholdersList();
+}
+function addPersonToGroup(grp){
+  const name=(prompt(`New person name in "${grp}":`)||'').trim();
+  if(!name)return;
+  let key=name.toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,12)||('p'+Date.now());
+  if(PEOPLE.some(p=>p.key===key)) key+='_'+Date.now();
+  // Insert after last person in this group
+  const lastIdx=PEOPLE.reduce((acc,p,i)=>p.group===grp?i:acc,-1);
+  PEOPLE.splice(lastIdx+1,0,{key,name,group:grp});
+  markDirty(); renderStakeholdersList();
+}
+function addStakeholderGroup(){
+  const grp=(prompt('New group name:')||'').trim();
+  if(!grp||PEOPLE.some(p=>p.group===grp)){alert(grp?'A group with that name already exists.':'No name entered.');return;}
+  const firstName=(prompt(`First person in "${grp}":`)||'').trim();
+  if(!firstName)return;
+  let key=firstName.toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,12)||('p'+Date.now());
+  if(PEOPLE.some(p=>p.key===key)) key+='_'+Date.now();
+  PEOPLE.push({key,name:firstName,group:grp});
+  markDirty(); renderStakeholdersList();
+}
+
+// ── JIRA IMPORT ───────────────────────────────────────────────────────────────
+function handleJiraImport(event){
+  const file=event.target.files[0]; if(!file)return;
+  event.target.value='';
+  const reader=new FileReader();
+  reader.onload=(e)=>{
+    try {
+      const text=e.target.result;
+      const parsed=file.name.toLowerCase().endsWith('.json')?parseJiraJSON(text):parseJiraCSV(text);
+      const newRows=buildRowsFromJira(parsed);
+      if(!newRows.length){alert('No Epics or Stories found in the Jira file.');return;}
+      if(rows.filter(r=>!r.isPhase).length>0){
+        if(!confirm('This will replace the current plan with data from the Jira file. Continue?'))return;
+      }
+      rows=newRows; autoAdjustPhases(); computeDefaultView();
+      document.getElementById('viewStart').value=fmtDate(viewStart);
+      document.getElementById('viewEnd').value  =fmtDate(viewEnd);
+      renderGantt(); markDirty();
+    } catch(err){ alert('Could not parse Jira file:\n'+err.message); console.error(err); }
+  };
+  reader.readAsText(file);
+}
+function parseCSVRow(line){
+  const result=[]; let cur='',inQ=false;
+  for(let i=0;i<line.length;i++){
+    const c=line[i];
+    if(c==='"'){ if(inQ&&line[i+1]==='"'){cur+='"';i++;}else inQ=!inQ; }
+    else if(c===','&&!inQ){result.push(cur);cur='';}
+    else cur+=c;
+  }
+  result.push(cur); return result;
+}
+function parseJiraCSV(text){
+  const lines=text.split(/\r?\n/); if(lines.length<2)throw new Error('CSV has fewer than 2 lines.');
+  const headers=parseCSVRow(lines[0]).map(h=>h.trim().toLowerCase());
+  const col=(...names)=>{ for(const n of names){const i=headers.indexOf(n.toLowerCase());if(i>=0)return i;} return -1; };
+  const colType=col('issue type','issuetype','type');
+  const colSummary=col('summary','name','title');
+  const colKey=col('issue key','key','id');
+  const colEpic=col('epic link','epic name','epic','parent','epic/theme');
+  const colPoints=col('story points','story point estimate','points','sp','estimate');
+  const colStart=col('start date','start','created');
+  const colDue=col('due date','due','end date','end');
+  const colStatus=col('status','state');
+  if(colSummary<0)throw new Error('CSV is missing a "Summary" column.');
+  const epics={},stories=[];
+  for(let i=1;i<lines.length;i++){
+    if(!lines[i].trim())continue;
+    const cells=parseCSVRow(lines[i]);
+    const get=(c)=>c>=0&&c<cells.length?cells[c].trim():'';
+    const type=get(colType).toLowerCase(); const summary=get(colSummary); if(!summary)continue;
+    const key=get(colKey)||`row-${i}`;
+    if(type==='epic'){epics[key]={key,summary};}
+    else if(type==='story'||type==='task'||type==='sub-task'||type==='bug'||!type){
+      stories.push({key,summary,epicKey:get(colEpic),points:parseFloat(get(colPoints))||0,start:get(colStart),due:get(colDue),status:get(colStatus)});
+    }
+  }
+  return {epics,stories};
+}
+function parseJiraJSON(text){
+  const data=JSON.parse(text);
+  const issues=Array.isArray(data)?data:Array.isArray(data.issues)?data.issues:(Object.values(data).find(v=>Array.isArray(v))||[]);
+  if(!issues.length)throw new Error('No issues array found in JSON.');
+  const epics={},stories=[];
+  issues.forEach((issue,i)=>{
+    const f=issue.fields||issue;
+    const type=((f.issuetype||{}).name||f.issue_type||f.type||'').toLowerCase();
+    const key=issue.key||issue.id||`issue-${i}`;
+    const summary=f.summary||f.name||f.title||''; if(!summary)return;
+    const epicKey=String(f.customfield_10014||f.customfield_10008||(f.epic&&(f.epic.key||f.epic.name))||f.epicLink||f.epic_link||(f.parent&&f.parent.key)||'');
+    const points=f.story_points||f.customfield_10016||f.customfield_10028||f.storyPoints||0;
+    const start=f.start_date||f.customfield_10015||f.startDate||'';
+    const due=f.due_date||f.duedate||f.due||'';
+    const status=(f.status&&(f.status.name||f.status))||'';
+    if(type==='epic'){epics[key]={key,summary};}
+    else{stories.push({key,summary,epicKey,points,start,due,status});}
+  });
+  return {epics,stories};
+}
+function buildRowsFromJira({epics,stories}){
+  const todayStr=fmtDate(new Date());
+  const mapStatus=s=>{ const lc=(s||'').toLowerCase(); if(/done|closed|resolved|complete/.test(lc))return 'On track'; if(/in.progress|active/.test(lc))return 'Low risk'; if(/blocked/.test(lc))return 'High risk'; return 'Unassigned'; };
+  const flexDate=s=>{ if(!s)return null; const d=new Date(s); return isNaN(d)?null:fmtDate(d); };
+  const ptsDays=pts=>Math.max(1,Math.round(pts||1));
+  const byEpic={},unassigned=[];
+  stories.forEach(s=>{ const ek=s.epicKey&&epics[s.epicKey]?s.epicKey:null; ek?(byEpic[ek]=byEpic[ek]||[]).push(s):unassigned.push(s); });
+  const result=[]; let idN=1; const nextMId=()=>'M'+String(idN++).padStart(2,'0');
+  Object.entries(epics).forEach(([ek,ep])=>{
+    result.push({id:'',desc:ep.summary,isPhase:true});
+    (byEpic[ek]||[]).forEach(s=>{
+      const start=flexDate(s.start)||todayStr;
+      const endD=flexDate(s.due);
+      const days=endD?Math.max(1,workingDaysBetween(parseDate(start),parseDate(endD))):ptsDays(s.points);
+      result.push({id:nextMId(),desc:s.summary,status:mapStatus(s.status),progress:(s.status||'').toLowerCase()==='done'?100:0,start,days,owner:'',isPhase:false});
+    });
+  });
+  if(unassigned.length){
+    result.push({id:'',desc:'Unassigned',isPhase:true});
+    unassigned.forEach(s=>{ const start=flexDate(s.start)||todayStr; result.push({id:nextMId(),desc:s.summary,status:mapStatus(s.status),progress:0,start,days:ptsDays(s.points),owner:'',isPhase:false}); });
+  }
+  return result;
+}
+
+// ── EXPORT CSV ────────────────────────────────────────────────────────────────
+function exportCSV(){
+  const lines=['ID,Milestone,Owner,Status,Progress,Start,Working Days,End'];
+  rows.forEach(r=>{
+    if(r.isPhase){
+      const c=computePhase(rows.indexOf(r));
+      const pDays=(c.start&&c.end)?workingDaysBetween(parseDate(c.start),parseDate(c.end)):'';
+      lines.push(`"","${r.desc} [PHASE]","","${c.status}",${c.progress}%,"${c.start||''}",${pDays},"${c.end||''}"`);
+    } else {
+      const ownerPerson=PEOPLE.find(p=>p.key===(r.owner||''));
+      const ownerName=ownerPerson?ownerPerson.name:'';
+      lines.push(`"${r.id}","${r.desc}","${ownerName}","${r.status}",${r.progress}%,"${r.start}",${r.days},"${rowEnd(r)}"`);
+    }
+  });
+  const blob=new Blob([lines.join('\n')],{type:'text/csv'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=`${projectName.replace(/[^a-z0-9_\-]/gi,'_')}_gantt.csv`; a.click();
+}
+
+// ── MODAL EVENT HANDLERS ──────────────────────────────────────────────────────
+document.getElementById('editModal').addEventListener('click',function(e){ if(e.target===this)closeModal(); });
+document.getElementById('stakeholdersModal').addEventListener('click',function(e){ if(e.target===this)closeStakeholdersModal(); });
+document.addEventListener('keydown',function(e){
+  if(e.key==='Escape'){
+    if(document.getElementById('editModal').classList.contains('show')) closeModal();
+    if(document.getElementById('stakeholdersModal').classList.contains('show')) closeStakeholdersModal();
+  }
+  if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();saveFile();}
+});
+
+// ── PERSISTENCE ───────────────────────────────────────────────────────────────
+const STORAGE_KEY='gantt_save_v3';
+function persistState(){
+  try { localStorage.setItem(STORAGE_KEY,JSON.stringify({projectName,rows,PEOPLE})); showSaveIndicator('saved'); } catch(e){}
+}
+function loadPersistedState(){
+  try {
+    const raw=localStorage.getItem(STORAGE_KEY); if(!raw)return false;
+    const data=JSON.parse(raw);
+    if(data.projectName) projectName=data.projectName;
+    if(Array.isArray(data.rows)&&data.rows.length) rows=data.rows;
+    if(Array.isArray(data.PEOPLE)&&data.PEOPLE.length) PEOPLE=data.PEOPLE;
+    return true;
+  } catch(e){return false;}
+}
+let _saveTimer=null;
+function markDirty(){
+  showSaveIndicator('dirty');
+  clearTimeout(_saveTimer); _saveTimer=setTimeout(persistState,800);
+}
+function showSaveIndicator(state){
+  const el=document.getElementById('saveIndicator'); if(!el)return;
+  if(state==='dirty'){el.textContent='● unsaved changes';el.className='save-indicator dirty';}
+  else if(state==='saved'){el.textContent='✓ auto-saved';el.className='save-indicator saved';setTimeout(()=>{el.textContent='';el.className='save-indicator';},2500);}
+}
+
+// ── SAVE FILE ─────────────────────────────────────────────────────────────────
+function saveFile(){
+  let out=document.documentElement.outerHTML;
+  out=out.replace(/let PEOPLE\s*=\s*\[[\s\S]*?\];\s*\/\/ END_PEOPLE_MARKER/,
+    `let PEOPLE = ${JSON.stringify(PEOPLE,null,2)};\n// END_PEOPLE_MARKER`);
+  out=out.replace(/let rows\s*=\s*\[[\s\S]*?\];\s*\/\/ END_ROWS_MARKER/,
+    `let rows = ${JSON.stringify(rows,null,2)};\n// END_ROWS_MARKER`);
+  out=out.replace(/let projectName\s*=\s*(?:'[^']*'|"[^"]*"|`[^`]*`);/,
+    `let projectName = ${JSON.stringify(projectName)};`);
+  out=out.replace(/<title>[^<]*<\/title>/,`<title>${projectName} – Gantt Chart</title>`);
+  const blob=new Blob(['<!DOCTYPE html>\n'+out],{type:'text/html'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=`${projectName.replace(/[^a-z0-9_\-]/gi,'_')}_gantt.html`;
+  a.click(); URL.revokeObjectURL(a.href); showSaveIndicator('saved');
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+loadPersistedState();
+_applyProjectName();
+autoAdjustPhases();
+computeDefaultView();
+document.getElementById('viewStart').value=fmtDate(viewStart);
+document.getElementById('viewEnd').value  =fmtDate(viewEnd);
+renderGantt();
+setTimeout(scrollToToday,200);
+</script>
+
+</body></html>
